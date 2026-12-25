@@ -1,8 +1,25 @@
 # RegInsight 私有工作台
 
-在自己的 GitHub Codespace 中使用外规中心、内部制度中心、监管处罚、差异分析、监管内化任务和交付物中心。首次启动得到空白工作区，仓库不含桌面版的资料库、原件、问答或模型密钥。
+提供外规中心、内部制度中心、监管处罚、差异分析、监管内化任务和交付物中心。Windows 版和 Codespaces 版首次启动均为空白工作区，仓库不含桌面版的资料库、原件、问答或模型密钥。
 
-## 打开工作台
+## Windows 免安装版
+
+**[下载 RegInsight 2.8.6 · Windows x64 压缩包](https://github.com/Master-Z0719/reginsight-workbench/raw/refs/heads/main/RegInsight-2.8.6-Windows-x64.zip)**
+
+1. 登录有仓库权限的 GitHub 账号。在 Windows 10 或 11 上完整解压，双击 **启动工作台.cmd**，浏览器会自动打开。使用期间保持启动窗口打开。
+2. 点击右上角 **模型设置**，输入自己的 DeepSeek API Key 和可用模型名称，点击 **保存设置**。再次打开设置，可以测试连接。
+3. 可先导入「虚构示例」里的外规和内规，体验从解读到差异分析的流程。仅使用获准发送给 DeepSeek 的材料，模型调用可能计费。
+
+免安装版内置 Python 运行环境，在本机独立运行，无需开通 Codespaces。资料保存在当前 Windows 用户目录，密钥仅保留在运行中的工作台服务内存中，关闭启动窗口即可结束服务。
+
+<details>
+<summary>压缩包 SHA-256</summary>
+
+`44edafe9d7cb2eb556913f71f8c833141d55aed506b0c2897d658b135c538b2e`
+
+</details>
+
+## 在 GitHub Codespaces 运行（可选，需账号有可用额度）
 
 1. 登录 GitHub，前往 [你的 Codespaces](https://github.com/codespaces)。如果已有本仓库的环境，直接打开它。第一次使用时，在仓库的 **Code → Codespaces** 中创建自己的环境。
 2. 等待启动脚本完成。在编辑器下方的 **Ports / 端口** 找到 **8786 · RegInsight**，保持 **Private / 私有**，点击地球图标在新浏览器标签页中打开。请勿将端口设成公开。
