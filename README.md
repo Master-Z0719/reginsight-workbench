@@ -1,6 +1,13 @@
 # RegInsight 监管内化工作台
 
-提供外规中心、内部制度中心、监管处罚、差异分析、监管内化任务和交付物中心。Windows 版和 Codespaces 版首次启动均为空白工作区，仓库不含桌面版的资料库、原件、问答或模型密钥。
+**[直接打开 RegInsight 在线工作台](https://master-z0719.github.io/reginsight-workbench/)**
+
+使用新版 Edge 或 Chrome 打开即可体验，无需登录 GitHub 或下载软件。首次加载需下载约 8 MB。
+
+- 在 **[外规中心](https://master-z0719.github.io/reginsight-workbench/#external)** 打开虚构的云岛回执指引，查看四项监管重点和五维解读。进入 **[差异分析](https://master-z0719.github.io/reginsight-workbench/#gaps)** 打开示例批次，查看外规与内规的对照、差异和整改建议。示例为预先编写的虚构内容，浏览示例不调用模型。
+- 需要分析自己的文件时，在「模型设置」填写自己的 DeepSeek API Key。浏览器直接连接 DeepSeek，模型调用可能计费。请只使用获准发送的脱敏材料。
+- 在线体验版在当前标签页运行。**刷新或关闭页面后，临时资料和密钥会清空**，请及时导出结果。较长的分析任务会顺序执行，请保持网页打开。
+- Windows 版和 Codespaces 版首次启动均为空白工作区。若需在电脑上长期保留工作记录，请使用下方 Windows 版。
 
 ## Windows 免安装版
 
