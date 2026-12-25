@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="workspace" content="browser-session" />
+    <meta name="referrer" content="no-referrer" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https://api.deepseek.com; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; img-src 'self' data: blob:; font-src 'self' data: blob:; object-src 'none'">
+    <title>RegInsight · 监管内化</title>
+    <link rel="icon" type="image/svg+xml" href="./mark.svg" />
+    <link rel="stylesheet" href="./studio.css" />
+    <link rel="stylesheet" href="./reading.css" />
+    <link rel="stylesheet" href="./theme.css">
+    <link rel="stylesheet" href="./themes.css" />
+    <link rel="stylesheet" href="./policies.css" />
+    <link rel="stylesheet" href="./matrix.css" />
+    <link rel="stylesheet" href="./matching.css" />
+    <link rel="stylesheet" href="./session.css" />
+    <script src="./session.js" defer></script>
+    <script src="./motion.js" defer></script>
+    <script src="./reading.js" defer></script>
+    <script src="./library.js" defer></script>
+    <script src="./reader.js" defer></script>
+    <script src="./themes.js" defer></script>
+    <script src="./checks.js" defer></script>
+    <script src="./source-view.js" defer></script>
+    <script src="./policies.js" defer></script>
+    <script src="./matrix.js" defer></script>
+    <script src="./matching.js" defer></script>
+    <script src="./studio.js" defer></script>
+  </head>
+  <body>
+    <div class="shell">
+      <aside id="rail" aria-label="工作区导航"></aside>
+      <div class="surface">
+        <header id="mast"></header>
+        <main id="main"><div class="ri-boot" role="status"><div class="ri-boot-mark"><img src="./mark.svg" width="46" height="46" alt="">RegInsight<span>.</span></div>
+    <h1>正在打开监管内化工作台</h1><p id="ri-boot-status">正在加载浏览器运行环境…</p><progress aria-label="加载进度" id="ri-load" max="100"></progress>
+    <p>首次打开需下载约 8 MB，后续可使用浏览器缓存。请保持此页面打开。</p></div></main>
+      </div>
+    </div>
+    <div id="screen" hidden></div>
+    <aside id="ri-sheet" aria-labelledby="ri-sheet-title" hidden></aside>
+    <dialog aria-labelledby="dlg-heading" id="dlg"></dialog>
+    <input type="file" id="rd-picker" multiple accept=".txt,.docx,.pdf,.md" hidden />
+    <aside role="status" aria-live="polite" id="rd-popup" hidden></aside>
+    <div id="notice" class="off" role="status" aria-live="polite"></div>
+    <div id="waiting" hidden>
+      <div><span class="ring"></span><b id="waitLabel">正在读取…</b></div>
+    </div>
+    <noscript>请在浏览器中启用 JavaScript。</noscript>
+  </body>
+</html>
