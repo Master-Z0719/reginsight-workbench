@@ -1,0 +1,14 @@
+{
+  "name": "RegInsight 私有工作区",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12-bookworm",
+  "forwardPorts": [8786],
+  "portsAttributes": {
+    "8786": {
+      "label": "RegInsight",
+      "protocol": "http",
+      "onAutoForward": "notify"
+    }
+  },
+  "otherPortsAttributes": { "onAutoForward": "ignore" },
+  "postStartCommand": "bash .devcontainer/start.sh"
+}

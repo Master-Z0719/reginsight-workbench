@@ -1,0 +1,184 @@
+/* 表格按内容区宽度响应，侧栏折叠时也能充分利用空间。 */
+body[data-module="internal"] main#main {max-width:1800px;padding-top:24px}
+#policies {container:policies / inline-size;margin:0 0 22px}
+#policies .pagehead {margin-bottom:21px}
+#policies .pagehead p {margin-top:5px}
+.pol-stats {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-bottom:20px}
+.pol-metric,.pol-shelf {
+  border:1px solid var(--line);border-radius:11px;background:white;
+  box-shadow:0 2px 4px rgb(20 53 44 / 2%)
+}
+.pol-metric {
+  display:flex;align-items:center;padding:20px clamp(14px,1.45cqw,24px);
+  gap:14px;text-align:left;line-height:1.35
+}
+.pol-icon {
+  display:inline-grid;flex:none;place-content:center;width:40px;height:40px;
+  color:var(--main);background:#e8f4ed;border-radius:10px
+}
+.pol-metric[data-id="matched"] .pol-icon {background:#edf2fc;color:#426798}
+.pol-metric[data-id="revise"] .pol-icon {background:#fff2df;color:#9a6017}
+.pol-metric[data-id="rate"] .pol-icon {background:#e6f5f6;color:#197570}
+.pol-metric[data-id="textRate"] .pol-icon {background:#eff0fb;color:#546496}
+.pol-metric[data-id="high"] .pol-icon {background:#fceeea;color:#ae4431}
+.pol-kpi {display:grid;gap:5px}
+.pol-kpi span {color:var(--muted);font-weight:550;font-size:13px}
+.pol-kpi strong {font-size:28px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.15}
+.pol-metric:hover {border-color:#a1bfb4}
+.pol-metric[aria-pressed=true] {border-color:var(--main);background:#f7fcf9}
+.pol-shelf {padding:0 var(--box)}
+.pol-filters,.pol-rowbar,.pol-actions,.pol-summary,.pol-version-info,.pol-pager {
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px
+}
+.pol-filters {
+  display:grid;grid-template-columns:minmax(235px,2.65fr) repeat(4,minmax(100px,1fr)) max-content;
+  padding:var(--box) 0 16px;border-bottom:1px solid var(--line)
+}
+.pol-find {display:flex;align-items:center;border:1px solid #d9e2dd;border-radius:6px;gap:8px;
+  padding:0 12px;color:var(--faint);background:#fff}
+.pol-find:focus-within {border-color:var(--main);outline:3px solid #e0efe9}
+.pol-find svg {flex:none}
+.pol-find input,.pol-find input:focus {
+  border:none;box-shadow:none;outline:none;color:var(--ink);padding:0;height:36px;font-size:13px
+}
+.pol-filters select {padding:5px 8px;height:38px;border-color:#d9e2dd;color:#354d44;font-size:13px;text-overflow:ellipsis}
+.pol-filters .btn:disabled {opacity:.65;color:var(--faint)}
+.pol-rowbar {justify-content:space-between;padding:14px 0}
+.pol-summary h2 {font-size:16px;font-weight:650}
+.pol-summary .btn.mini {font-size:12.5px;padding:2px}
+.pol-summary .btn svg {height:14px;width:14px}
+#pol-count,#pol-chosen,.pol-notes,.pol-version-info {font-size:12.5px;color:var(--faint)}
+.pol-actions {gap:14px}
+.pol-actions .btn.mini {font-size:13px}
+.pol-actions .btn.light {padding:6px 12px}
+#pol-results .empty {padding:45px 12px}
+.pol-table {table-layout:fixed;border-collapse:collapse;width:100%;font-size:13.5px;text-align:left;line-height:1.5}
+.pol-table th {background:#f5f8f6;font-weight:550;color:#526660;font-size:13px;padding:12px 8px}
+.pol-table th:first-child {width:38px;border-radius:6px 0 0 6px}
+.pol-table th:nth-child(3) {width:11%}
+.pol-table th:nth-child(4) {width:13%}
+.pol-table th:nth-child(5) {width:102px}
+.pol-table th:nth-child(6) {width:13%}
+.pol-table th:nth-child(7) {width:8%}
+.pol-table th:nth-child(8) {width:8%}
+.pol-table th:last-child {width:148px;border-radius:0 6px 6px 0}
+.pol-table td {padding:18px 8px;vertical-align:middle}
+.pol-table :is(th:first-child,td:first-child) {padding-left:13px}
+.pol-table tbody tr+tr {border-top:1px solid var(--line)}
+.pol-table tbody tr:hover {background:#f9fbfa}
+.pol-table tbody tr.pol-picked {background:#eff7f3}
+.pol-table input[type=checkbox] {width:15px;height:15px;vertical-align:middle}
+.pol-table button {text-align:left}
+.pol-name button,.pol-edition,.pol-ops>div {display:flex;align-items:center;gap:10px;max-width:100%}
+.pol-name button {padding:0;font-size:14px;font-weight:600;text-wrap:balance}
+.pol-name button:hover,.pol-edition:hover,.pol-ref {color:var(--main)}
+.pol-name .pol-icon {height:32px;width:32px;border-radius:8px}
+.pol-name small,.pol-high,.pol-suggested {display:block;margin-top:4px;font-size:12px;color:var(--faint);font-weight:400}
+.pol-text-summary {display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px;color:var(--main);font-size:12px;
+  font-weight:500;line-height:1.5;font-variant-numeric:tabular-nums}
+.pol-text-summary span {display:inline-block;background:#edf6f4;border-radius:4px;padding:1px 5px}
+.pol-text-summary small {margin:0;font-size:12px;color:var(--muted)}
+.pol-name .pol-text-summary {margin:6px 0 0 42px}
+.pol-edition {flex-wrap:wrap;gap:4px;padding:0}
+.pol-ai {display:inline-flex;align-items:center;gap:2px;padding:0;color:var(--main);max-width:100%}
+.pol-ai:hover .pol-status {text-decoration:underline;text-underline-offset:2px}
+.pol-ai svg {transform:rotate(-90deg);flex:none}
+.pol-edition+.pol-ai {margin-top:5px}
+.pol-guide {font-size:14px;line-height:1.7;overflow-wrap:anywhere}
+.pol-guide h4 {font-size:14px;margin:18px 0 4px}
+.pol-guide h4:first-child {margin-top:0}
+.pol-guide .pol-version-info {margin:12px 0}
+.pol-guide p {margin:5px 0;color:var(--muted)}
+.pol-guide .pol-example {color:var(--main)}
+.pol-guide ol {margin:6px 0;padding-left:1.5em}
+.pol-guide a {color:var(--main);margin-left:10px;font-size:13px}
+.pol-guide blockquote {padding:8px 12px;background:#f5f8f6;border-left:2px solid var(--main);margin:4px 0 12px;white-space:pre-wrap}
+.pol-edition svg {color:var(--faint);flex:none}
+.pol-status,.pol-gap {font-size:12px;font-weight:500;border-radius:5px;padding:2px 6px;display:inline-block;
+  white-space:nowrap;color:var(--tone,#586a63);background:var(--wash-tone,#f0f3f2)}
+.pol-good {--tone:#116446;--wash-tone:#e7f4eb;--bar:#2b9265}
+.pol-warn {--tone:#995606;--wash-tone:#fff2dd;--bar:#db8e27}
+.pol-bad {--tone:#a83524;--wash-tone:#fff0ed;--bar:#ce5948}
+.pol-high {color:#a83524;font-size:11.5px}
+.pol-ref {display:block;padding:0;font-weight:600;font-size:12.5px}
+.pol-ref+.pol-ref {margin-top:4px}
+.pol-ref:hover {text-decoration:underline;text-underline-offset:3px}
+.pol-cover {max-width:168px;font-size:12.5px;color:var(--tone,var(--faint))}
+.pol-cover>div {display:flex;align-items:center;flex-wrap:wrap;gap:3px;justify-content:space-between}
+.pol-cover progress {appearance:none;width:100%;height:5px;border:none;border-radius:8px;overflow:hidden;
+  display:block;margin-top:7px;background:#e8eeeb}
+.pol-cover progress::-webkit-progress-bar {background:#e8eeeb}
+.pol-cover progress::-webkit-progress-value {border-radius:8px;background:var(--bar,#739087)}
+.pol-cover progress::-moz-progress-bar {background:var(--bar,#739087)}
+.pol-ops>div {flex-wrap:wrap;gap:5px 14px}
+.pol-ops .btn.link {font-size:13px;padding:4px 0;white-space:nowrap}
+.pol-pager {justify-content:flex-end;padding:14px 0;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.pol-history {padding:12px 0;border-top:1px solid var(--line)}
+.pol-history summary {font-weight:600;cursor:pointer;color:var(--ink)}
+.pol-history summary span {display:inline-block;font-weight:400;font-size:13px;color:var(--muted);margin-left:14px}
+.pol-version {display:grid;gap:7px;padding:15px 0 6px 16px}
+.pol-version+.pol-version {border-top:1px dashed var(--line);margin-top:9px}
+.pol-version-info strong {font-size:14px;color:var(--ink)}
+@container policies (max-width:1200px) {
+  .pol-stats {gap:10px}
+  .pol-metric {gap:9px;padding:16px 12px}
+  .pol-kpi strong {font-size:24px}
+  .pol-metric .pol-icon {width:33px;height:33px;border-radius:8px}
+}
+@container policies (max-width:1100px) {
+  .pol-table th:last-child {width:76px}
+  .pol-table th:nth-child(7) {width:82px}
+  .pol-table th:nth-child(8) {width:72px}
+  .pol-name .pol-icon {display:none}
+  .pol-name .pol-text-summary {margin-left:0}
+  .pol-ops>div {gap:1px}
+  .pol-ops .btn.link {padding:2px 0}
+}
+@container policies (max-width:960px) {
+  .pol-stats {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pol-metric {padding:12px}
+}
+@container policies (max-width:880px) {
+  .pol-filters {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .pol-find {grid-column:1/4}
+  .pol-filters .btn {grid-column:4;grid-row:1;justify-self:end}
+  .pol-metric .pol-icon {width:28px;height:28px}
+  .pol-metric .pol-icon svg {width:17px;height:17px}
+  .pol-table,.pol-table tbody {display:block}
+  .pol-table thead {display:none}
+  .pol-table tr {display:grid;grid-template-columns:20px minmax(0,1fr) minmax(0,1fr);
+    gap:12px 14px;padding:16px 0;border-top:1px solid var(--line)}
+  .pol-table td,.pol-table td:first-child {display:block;padding:0}
+  .pol-table td:first-child {display:flex;align-items:center;justify-content:center}
+  .pol-table td.pol-name {grid-column:2/-1}
+  .pol-name button {font-size:15px}
+  .pol-table td[data-label]::before {content:attr(data-label);display:block;color:var(--faint);font-size:12px;margin-bottom:3px}
+  .pol-table td:nth-child(odd):not(:first-child) {grid-column:2}
+  .pol-table td.pol-ops {grid-column:2/-1}
+  .pol-ops>div {gap:18px}
+  .pol-cover {max-width:130px}
+  .pol-high {display:inline-block;margin-left:5px}
+}
+@container policies (max-width:605px) {
+  #policies .pagehead {gap:13px;margin-bottom:16px}
+  #policies .pagehead .toolbar {gap:7px}
+  #policies .pagehead .btn {font-size:13px;padding:7px 9px}
+  #policies .pagehead svg {display:none}
+  .pol-stats {grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin-bottom:14px}
+  .pol-metric {grid-column:span 2;padding:12px 10px}
+  .pol-metric .pol-icon {display:none}
+  .pol-kpi strong {font-size:22px}
+  .pol-kpi span {font-size:12px}
+  .pol-shelf {padding:0 13px}
+  .pol-filters {grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .pol-find {grid-column:1/-1}
+  .pol-filters .btn {grid-column:1/-1;grid-row:auto;justify-self:start}
+  .pol-filters .btn:disabled {display:none}
+  .pol-rowbar {gap:12px}
+  .pol-actions {gap:6px 12px}
+  .pol-actions .btn {font-size:12.5px}
+  #pol-chosen:empty {display:none}
+}
+@container policies (max-width:385px) {
+  .pol-metric {grid-column:span 3}
+}

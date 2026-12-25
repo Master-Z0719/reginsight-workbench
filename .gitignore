@@ -16,3 +16,6 @@ uploads/
 exports/
 data/
 .DS_Store
+*.source
+*.sqlite*
+*.db
