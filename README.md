@@ -1,4 +1,4 @@
-# RegInsight 私有工作台
+# RegInsight 监管内化工作台
 
 提供外规中心、内部制度中心、监管处罚、差异分析、监管内化任务和交付物中心。Windows 版和 Codespaces 版首次启动均为空白工作区，仓库不含桌面版的资料库、原件、问答或模型密钥。
 
@@ -6,7 +6,7 @@
 
 **[下载 RegInsight 2.8.6 · Windows x64 压缩包](https://github.com/Master-Z0719/reginsight-workbench/raw/refs/heads/main/RegInsight-2.8.6-Windows-x64.zip)**
 
-1. 登录有仓库权限的 GitHub 账号。在 Windows 10 或 11 上完整解压，双击 **启动工作台.cmd**，浏览器会自动打开。使用期间保持启动窗口打开。
+1. 点击上方链接下载安装包，在 Windows 10 或 11 上完整解压，双击 **启动工作台.cmd**，浏览器会自动打开。使用期间保持启动窗口打开。
 2. 点击右上角 **模型设置**，输入自己的 DeepSeek API Key 和可用模型名称，点击 **保存设置**。再次打开设置，可以测试连接。
 3. 可先导入「虚构示例」里的外规和内规，体验从解读到差异分析的流程。仅使用获准发送给 DeepSeek 的材料，模型调用可能计费。
 
@@ -26,14 +26,14 @@
 3. 打开右上角 **模型设置**，填入自己的 DeepSeek API Key 和账号可用的模型名称，点击 **保存设置**。再次进入可选择 **测试当前连接**。测试会请求模型，可能计费。
 4. 在外规中心导入一份获准使用的外规，在内部制度中心上传对应内规。外规解读完成后，在差异分析中选取两者进行匹配。
 
-## 资料、权限和费用
+### Codespaces 资料、权限和费用
 
-- 私有端口仅供该环境的创建者访问。每个使用者需要自己的 GitHub 账号、私有仓库读取权限、独立 Codespace 和自己的模型密钥。不要转发密钥或共享 GitHub 登录。
+- 公开仓库提供源代码和免安装包。使用云端功能时，每位使用者需登录自己的 GitHub 账号，创建独立 Codespace，保持端口私有并使用自己的模型密钥。请勿把密钥或业务资料提交到仓库。
 - 密钥从浏览器发至当前 Codespace 的工作台进程。保存设置后，使用同一工作区的其他已登录设备也能调用它。关闭标签页不会清除密钥。使用 **清除设置** 或停止环境可结束本次配置。重启后需要重新填写。
 - 文件会传到云端。导入外规可能自动触发 AI 解读，模型调用会把相关内容发送到 DeepSeek。仅使用允许上传和调用外部模型的资料。
 - 资料库及其加密密钥保存在容器用户目录 `~/.local/share/reginsight/`，与仓库分开。能控制该容器的人员也能访问其数据。停止后再启动同一环境可以继续工作。重建、删除或过期回收环境可能丢失资料，请提前下载所需原件和结果。
 - 用完到 [Codespaces 列表](https://github.com/codespaces) 选择 **… → Stop codespace**。停止后保留的环境仍占用存储额度。详见 [端口可见性](https://docs.github.com/en/codespaces/developing-in-a-codespace/forwarding-ports-in-your-codespace) 和 [费用说明](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces)。
 
-## 启动维护
+### Codespaces 启动维护
 
 每次启动由 `.devcontainer/start.sh` 安装依赖并启动回环服务。如果在页面里停止了工作台，可在同一环境的仓库根目录运行 `bash .devcontainer/start.sh`。日志位于 `~/.local/share/reginsight/server.log`。
