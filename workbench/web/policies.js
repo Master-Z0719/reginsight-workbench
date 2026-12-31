@@ -37,23 +37,48 @@ const polMetrics = [
   ["total","制度总量","book","按制度去重，点击显示全部制度"],
   ["matched","正式匹配外规","split","按外规去重，仅统计正式对照，点击查看已匹配的制度"],
   ["revise","需修订","edit","查看正式对照中存在差距的制度，文本差异单独列示"],
-  ["textRate","文本覆盖率","paper","按上传条文计算，完全覆盖的监管重点数除以全部对照重点数"],
-  ["rate","正式覆盖率","shield","正式对照中充分覆盖的监管重点占应覆盖重点的比例"],
-  ["high","高风险 Gap","scale","查看存在高风险差距的制度"],
+  ["textRate","文本覆盖率","paper","按上传条文计算，完全覆盖的核对项数除以全部核对项数"],
+  ["rate","正式覆盖率","shield","正式对照中满足项占全部核对项的比例"],
+  ["high","高风险差异","scale","查看存在高风险差距的制度"],
 ];
 
+function polFormalCounts(stats) {
+  const {formalTotal:total,formalCovered:full,formalPartial:partial}=stats;
+  if ([total,full,partial].every(Number.isInteger)) return {total,full,partial};
+  // 旧服务的概览只有比率。仅在所有外规都有完整逐项结果且两种比率均吻合时显示计数。
+  const latest=new Set(polRows().filter(p=>p.latest).map(p=>p.id)), used=new Set();
+  let n=0, met=0, some=0;
+  for (const b of state.policies?.batches||[]) {
+    if (b.textOnly || b.outdated || used.has(b.external) || !b.controlReview ||
+      !b.policies?.some(p=>latest.has(p.id) && p.eligibility==="现行")) continue;
+    const states=Object.values(b.codes||{});
+    if (states.length!==b.total) return null;
+    used.add(b.external);
+    n+=b.total;
+    met+=states.filter(v=>v==="满足").length;
+    some+=states.filter(v=>v==="部分满足").length;
+  }
+  if (!n || used.size!==stats.matched || !Number.isFinite(stats.rate) || !Number.isFinite(stats.inclusiveRate) ||
+    Math.abs(100*met/n-stats.rate)>0.050001 || Math.abs(100*(met+some)/n-stats.inclusiveRate)>0.050001) return null;
+  return {total:n,full:met,partial:some};
+}
 function polMetricsHTML() {
   const stats = state.policies?.stats || {};
+  const counts=polFormalCounts(stats);
   const metrics = polMetrics.map(m => m[0]==="textRate" && !stats.textTotal && Number.isFinite(stats.inclusiveRate)
-    ? ["inclusiveRate","含部分覆盖","paper","完全覆盖和部分覆盖的重点数除以全部正式对照重点数"] : m);
+    ? ["inclusiveRate","含部分覆盖","paper","完全覆盖和部分覆盖的核对项数除以全部正式核对项数"] : m);
   return metrics.map(([key,label,sign,hint]) => {
     const text = key === "textRate";
     const value = text ? polPercent(polTextRate(stats)) : ["rate","inclusiveRate"].includes(key) ? polPercent(stats[key]) : stats[key] ?? 0;
     const summary = text && polTextRate(stats) !== null ? "。" + polTextCount(stats) : "";
+    const ratio=text && stats.textTotal ? [stats.textCovered,stats.textTotal] :
+      counts?.total && Number.isFinite(stats[key]) && ["rate","inclusiveRate"].includes(key)
+        ? [counts.full+(key==="inclusiveRate"?counts.partial:0),counts.total] : null;
     return `<button type="button" class="pol-metric" ${attr("pol-metric", key)}
       title="${esc(hint+summary)}" aria-pressed="${polFilter.metric === key}">
       <span class="pol-icon">${icon(sign,21)}</span>
-      <span class="pol-kpi"><span>${label}</span><strong>${esc(value)}</strong></span></button>`;
+      <span class="pol-kpi"><span>${label}</span><strong>${esc(value)}</strong>
+      ${ratio?`<small>${esc(ratio.join(" / "))} 项</small>`:""}</span></button>`;
   }).join("");
 }
 
@@ -86,10 +111,11 @@ function policyPage() {
     polFilter = polDefault();
   }
   const tools = button("intake","上传制度","up","light","internal") +
+    button("paste","粘贴文字","edit","light","internal") +
     button("pol-versions","版本管理","history","light") +
     button("pol-check","发起覆盖检查","split","primary");
   return `<section id="policies">
-    ${header("内部制度中心","发起覆盖检查后，AI 自动判断版本效力并对照条文。点击 AI 判断可查看依据。",tools)}
+    ${header("内部制度中心","上传或粘贴制度后发起覆盖检查。点击 AI 的版本判断可查看依据。",tools)}
     <div class="pol-stats" aria-label="制度概览">${polMetricsHTML()}</div>
     <section class="pol-shelf" aria-label="制度清单">
       ${polFilters()}
@@ -167,13 +193,19 @@ function polDecision(p) {
 
 function polHelp() {
   const stats = state.policies?.stats || {};
-  const text = polTextRate(stats);
+  const text = polTextRate(stats), c=polFormalCounts(stats);
   modal("版本与覆盖率说明",`<div class="pol-guide">
+    <h4>正式覆盖率 · ${polPercent(stats.rate)}</h4>
+    <p>完全满足的核对项数 ÷ 全部正式核对项数。部分满足、待补证和未满足的项仍计入分母。</p>
+    ${c?.total&&Number.isFinite(stats.rate)?`<p class="pol-example">完全满足 ${c.full} 项，共 ${c.total} 项。</p>`:""}
+    <h4>含部分覆盖 · ${polPercent(stats.inclusiveRate)}</h4>
+    <p>分母相同，在完全满足的基础上加计部分满足的项。部分满足的要求仍需跟进。</p>
+    ${c?.total&&Number.isFinite(stats.inclusiveRate)?`<p class="pol-example">完全满足 ${c.full} 项 ＋ 部分满足 ${c.partial} 项，共覆盖 ${c.full+c.partial} / ${c.total} 项。</p>`:""}
+    <p>同一外规按核对项去重。一个核对项可能涉及多份制度，各制度的项数不能直接相加。</p>
     <h4>AI 版本判断</h4><p>发起覆盖检查时，AI 根据可用资料判断制度在评估日是否现行。点击版本栏的 AI 标签可查看日期、理由和引文。原始登记单独保留。</p>
-    <h4>文本覆盖率 · ${polPercent(text)}</h4><p>用上传条文完全覆盖的监管重点数除以对照的监管重点总数。部分覆盖单列，依据不足的重点仍计入总数。</p>
-    ${text !== null ? `<p class="pol-example">${esc(polTextCount(stats))}。</p>` : ""}
-    <h4>正式覆盖率 · ${polPercent(stats.rate)}</h4><p>AI 判定制度现行且找到有效依据时，系统自动纳入正式对照。正式覆盖率为满足要求的监管重点数除以纳入正式对照的重点总数。仅做文本对照的差异不计入正式 Gap。</p>
-    <p class="sub">“—”表示暂无可计算的结果。0% 表示已有对照，但没有完全覆盖的重点。</p></div>`,
+    ${text !== null ? `<h4>文本覆盖率 · ${polPercent(text)}</h4><p>仅对照上传条文，按完全覆盖的核对项数除以核对项总数单独计算。依据不足的项仍计入总数。</p>
+      <p class="pol-example">${esc(polTextCount(stats))}。</p>` : ""}
+    <p class="sub">“—”表示暂无可计算的结果。0% 表示已有对照，但没有完全覆盖的核对项。</p></div>`,
     button("close","知道了","","primary"));
 }
 
@@ -235,9 +267,10 @@ function polRow(p, versions) {
       ${p.versionDecision?.effective ? '<small class="pol-suggested">AI 判断</small>' : p.effective ? '<small class="pol-suggested">原登记</small>' : ""}</td>
     <td data-label="正式覆盖">${polCoverage(p)}</td>
     <td data-label="匹配外规">${polMatchLinks(p)}</td>
-    <td data-label="正式 Gap">${gap}${p.high ? `<small class="pol-high">高风险 ${esc(p.high)} 项</small>` : ""}</td>
+    <td data-label="正式差异">${gap}${p.high ? `<small class="pol-high">高风险 ${esc(p.high)} 项</small>` : ""}</td>
     <td class="pol-ops"><div>
       ${linked ? button("pol-view",polPastOnly(p) ? "历史匹配" : "查看匹配","","link mini",p.id) : button("material","查看原文","","link mini",p.id)}
+      ${p.sample ? "" : button("pol-supplement","补充信息","","link mini",p.id)}
       ${editor}</div></td></tr>`;
 }
 
@@ -248,7 +281,7 @@ function polTable(rows) {
   const page=rows.slice(start,start+polLimit);
   return `<table class="pol-table" aria-label="制度及外规匹配情况">
     <thead><tr><th><input id="pol-all" type="checkbox" aria-label="全选当前页"></th>
-    <th>制度名称</th><th>责任部门</th><th>版本</th><th>生效日期</th><th>正式覆盖</th><th>匹配外规</th><th>正式 Gap</th><th>操作</th></tr></thead>
+    <th>制度名称</th><th>责任部门</th><th>版本</th><th>生效日期</th><th>正式覆盖</th><th>匹配外规</th><th>正式差异</th><th>操作</th></tr></thead>
     <tbody>${page.map(p=>polRow(p, groups.get(polSeries(p)).length)).join("")}</tbody></table>
     ${totalPages>1 ? `<nav class="pol-pager" aria-label="制度清单翻页">
     ${button("pol-page","上一页","back","light mini","-1",polFilter.page===1)}
@@ -347,6 +380,7 @@ function polHistoryRow(p) {
     <div class="pol-actions">
       ${button("material","查看原文","","link mini",p.id)}
       ${button("download","下载原件","","link mini",p.id)}
+      ${p.sample ? "" : button("pol-supplement","补充信息","","link mini",p.id)}
       ${p.sample ? "" : button("qc-register-form","手动登记版本","","link mini",p.id)}
       ${polHasBatch(p) ? button("pol-view",polPastOnly(p) ? "历史匹配" : "查看匹配","","link mini",p.id) : ""}
       ${button("pol-start",polHasBatch(p) ? "重新匹配" : "匹配外规","","link mini",p.id)}
@@ -382,6 +416,10 @@ function polVersions(id) {
 
 function policyAction(action,id) {
   switch (action) {
+    case "pol-supplement":
+      return polSupplement(id);
+    case "pol-save-info":
+      return polSaveInfo(id);
     case "pol-help":
       return polHelp();
     case "pol-decision":

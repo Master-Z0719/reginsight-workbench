@@ -1,4 +1,4 @@
-"""外规只读接入点。当前只查询用户放进外规中心的文件。"""
+"""外规只读接入点。当前只查询本机用户放进外规中心的文件。"""
 
 from __future__ import annotations
 
@@ -145,7 +145,7 @@ def reg_record(d):
 class LocalFiles:
     local = True
     base = "/#external"
-    label = "外规中心 · 工作区资料"
+    label = "外规中心 · 本机资料"
 
     def __init__(self, store):
         self.store = store

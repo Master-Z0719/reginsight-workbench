@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from concurrent.futures import ThreadPoolExecutor
 
-from .documents import eligibility
+from .documents import eligibility, policy_version
 from . import policy_versions
 from .inference import SYSTEM, RecoverableReply, batches, organized
 from .util import UserError, check, clean, compact, day as parse_day, dumps, source_quote
@@ -29,7 +29,17 @@ SELECT = SYSTEM + """
 {"rows":[{"code":"R-001","evidence":[{"policy":"内规id","sid":"段号"}]}]}
 """
 
-COMPARE = SYSTEM + """
+ACTION_GUIDE = """
+仅对已确认的“部分满足”和“未满足”输出 actions。只针对实际缺口设计 1 至 4 项可独立验收的工作，其他状态返回空数组。
+dimension 从制度、流程、系统、控制点中按需选取，每类至多一项。同一目标合并，不为凑数生成整改，不重复已有措施。
+制度写明修订的条文和要素，流程说明触发条件和办理步骤，系统说明配置或记录要求，控制点说明如何检查和处理异常。
+title 用动宾短语点明改什么，next 用一句话描述具体动作。acceptance 写可由证据验证的完成条件，保留原文的范围、数字、例外。
+evidence 在每个动作内是建议留存的具体材料名称，必须为字符串，不能与外层的内规引文数组混用。
+owner 只提建议牵头部门或职能，优先沿用相关内规明示的主管部门，禁止编造人名。days 是建议工期（1 至 365 的整数天），不代表监管期限。
+每项仅输出这七个字段，不生成任务编号、状态、审批结果或新的监管义务。动作各字段精简，不输出套话。
+"""
+
+_COMPARE_RULES = SYSTEM + """
 你正在进行一次制度覆盖检查。groups 中每个 code 是同一份外规的一个监管重点，facts 为该重点下的原文依据。
 通读每个重点的全部事实，再对照 policies 各版本的原文 parts。只给每个输入 code 一个结论，不能细拆或合并编号。
 以原文为准，检查责任人、动作、范围、期限、频率、数字、否定和例外，并综合多份内规相互补充或冲突的规定。
@@ -43,10 +53,19 @@ status 只能是以下四类：
 待补证：没有直接证据、仅有未核实版本、适用范围不清或无法判定。缺少引文不等于未满足，不凭推测确认缺口。只写该范围能支持的结论与限制，不要求任何人再核查、确认、提供或补交材料，不派发人工工作。
 gap 说明现状和要求的具体差别，advice 写可执行的修改建议；如依据不足，则说明本次适用范围，不虚构部门、罚款或监管案例。
 level 表示该差距的影响程度，仅填高、中、低、待评估。满足和待补证填待评估。reason 简述判断依据及风险理由。
-每个文字字段不超过160字，保留必要的数值和例外。所有编号原样复制。只输出 JSON：
-{"rows":[{"code":"R-001","status":"部分满足","evidence":[{"policy":"内规id","sid":"段号","quote":"完整原句"}],
-"current":"","gap":"","level":"中","reason":"","advice":""}]}
+每个文字字段不超过160字，保留必要的数值和例外。所有编号原样复制。只输出 JSON 对象。
 """
+_COMPARE_ROW = dict(code="R-001", status="部分满足", evidence=[dict(policy="内规id", sid="段号", quote="完整原句")],
+                    current="", gap="", level="中", reason="", advice="")
+ACTION_EXAMPLE = dict(dimension="制度", title="", owner="", next="", acceptance="", evidence="", days=14)
+COMPARE_CORE = _COMPARE_RULES + dumps(dict(rows=[_COMPARE_ROW]))
+COMPARE_BEFORE_TREND = _COMPARE_RULES.replace("advice 写可执行的修改建议","advice 只写可直接补齐条文缺口的简短备选建议") + """
+这是引文核对，后续会独立关联 RegLens 处罚事实、评估综合风险并生成整改计划。
+本轮 level 只描述条款缺口的固有影响。关键业务失控、明确硬性底线被突破或关键证据不可恢复为高。
+已有控制但缺跟进、复核或执行要素为中。仅格式、索引或检索便利性受影响为低。依据不足填待评估。
+禁止引用罚款、猜测处罚趋势或生成 actions。gap 明确指出未被现行条文覆盖的具体动作，保留业务对象和限制条件。
+""" + dumps(dict(rows=[_COMPARE_ROW]))
+COMPARE = _COMPARE_RULES + ACTION_GUIDE + dumps(dict(rows=[dict(_COMPARE_ROW, actions=[ACTION_EXAMPLE])]))
 
 TEXT_COMPARE = SYSTEM + """
 这是上传文本之间的内容比较。版本效力由系统另行标识，不作现行性或实际合规判断。无论 eligible 如何，必须逐项阅读 policies 的 parts，按所给条文本身分析。不要因为版本状态省略内容、返回待补证或要求用户核实版本。
@@ -103,7 +122,7 @@ def _documents(policies, asof=None):
                  for p in (doc.get("parts") or doc.get("segments") or ())]
         check(parts and all(p["sid"] for p in parts), "制度缺少可定位的正文。")
         result.append(dict(id=doc["id"], title=doc["title"], issuer=doc.get("issuer", ""),
-                           version=doc.get("version", ""), parts=parts))
+                           version=policy_version(doc, ""), parts=parts))
         if not asof and doc.get("assessmentDay"):
             result[-1].update(assessmentDay=doc["assessmentDay"], sources=doc.get("sources", []))
         if asof:
@@ -126,6 +145,10 @@ def _windows(documents):
 
 
 def _brief(g):
+    if g.get("catalogCode"):
+        return dict(code=g["code"], title=g["title"], tags=g.get("tags", []),
+                    requirement=g["requirement"], qualifiers=[{k:f[k] for k in ("subject","condition","deadline","target")
+                                                               if f.get(k)} for f in g["facts"]])
     return dict(code=g["code"], title=g["title"], tags=g.get("tags", []),
                 requirement=(g.get("requirement") or "")[:240])
 
@@ -293,6 +316,32 @@ def _references(row, parts, *, need_quote, full_part=False):
     return refs
 
 
+def normalize_actions(values):
+    """任务的结构错误不能连带丢弃差异结论、引文或其他有效任务。"""
+    if isinstance(values, dict):
+        values = [values]
+    actions, used, instructions = [], set(), set()
+    for v in values if isinstance(values, list) else ():
+        if not isinstance(v, dict):
+            continue
+        dim = _text(v.get("dimension"), 10)
+        if dim not in ("制度", "流程", "系统", "控制点") or dim in used:
+            continue
+        fields = {k: _text(v.get(k), n) for k, n in
+                  (("title", 120), ("next", 500), ("acceptance", 500), ("evidence", 500))}
+        key = compact(fields["next"])
+        if not all(fields.values()) or key in instructions:
+            continue
+        value = v.get("days")
+        raw = re.fullmatch(r"([0-9]{1,3})\s*[天日]?", str(value).strip()) if type(value) in (int, str) else None
+        days = int(raw[1]) if raw else 0
+        actions.append(dict(fields, dimension=dim, owner=_text(v.get("owner"), 90),
+                            days=days if 1 <= days <= 365 else 0))
+        used.add(dim)
+        instructions.add(key)
+    return actions
+
+
 def _read(row, code, parts, current, *, anchored=False):
     proof = _references(row, parts, need_quote=True, full_part=anchored)
     if proof is None:
@@ -320,6 +369,9 @@ def _read(row, code, parts, current, *, anchored=False):
             return None
         level = _text(row.get("level")).removesuffix("风险")
         r.update(gap=gap, level=level if level in ("高", "中", "低") else "待评估")
+        actions = normalize_actions(row.get("actions"))
+        if actions:
+            r["actions"] = actions
     return r
 
 
@@ -399,7 +451,10 @@ def _compare(provider, stop, policies, external, asof, groups, text_only=False):
     result = {}
     anchored = not text_only and any(d.get("aiVerified") for d in policies)
     for attempt in range(2):
-        prompt = TEXT_COMPARE if text_only else COMPARE
+        # 若长回复被截断，重试只取对照结论。缺少的任务会由单独的规划请求补齐。
+        prompt = TEXT_COMPARE if text_only else (COMPARE_CORE if attempt else COMPARE)
+        if external.get("deferActions") and not text_only:
+            prompt = COMPARE_BEFORE_TREND
         if not text_only:
             prompt += ("\n结合 external.effective（所选外规版本的生效日期）与评估日判断时间范围。"
                        "过渡期已过且缺少当时实施记录，应说明无法判断，禁止建议新增已届满的过渡条款。"
@@ -435,9 +490,12 @@ def _compare(provider, stop, policies, external, asof, groups, text_only=False):
                     _quote(e["quote"], rows[code].get("conflictQuote")) for e in row["evidence"]):
                 if not attempt:
                     continue
+                row.pop("actions", None)
                 row.update(status="待补证", level="待评估", reason="对照中未找到足以确认直接冲突的内规原句。",
                            advice="仅记录文本差异，暂不作为整改依据。")
             if row:
+                if external.get("deferActions"):
+                    row.pop("actions", None)
                 result[code] = row
         pending = [g for g in pending if g["code"] not in result]
         if not pending:
@@ -466,8 +524,10 @@ def compare_groups(provider, policies, external, day, stop, progress, *, draft=N
     if not groups:
         return []
     header = {k: external.get(k, "") for k in ("id", "title", "version", "topic", "effective")}
+    if external.get("deferActions"):
+        header["deferActions"] = True
     documents = _documents(policies, asof)
-    for doc, policy in zip(documents, policies):
+    for doc, policy in zip(documents, policies, strict=True):
         if policy.get("versionDecision", {}).get("state") == "现行":
             doc["aiVerified"] = True
             doc["关联说明"] = [s["quote"] for s in policy.get("sources", []) if s.get("event") == "context"]

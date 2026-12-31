@@ -1,3 +1,3 @@
-"""RegInsight 六中心单机版。"""
+"""RegInsight 监管内化工作台。"""
 
-VERSION = "2.8.6"
+VERSION = "3.5.0"

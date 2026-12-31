@@ -1,14 +1,15 @@
-"""六个中心共享同一受控的私有工作区。浏览和下载不会发起模型调用。"""
+"""RegInsight 共享同一受控的本机工作区。浏览和下载不会发起模型调用。"""
 
 from __future__ import annotations
 
 from datetime import date
 
-from . import VERSION, pack, registry, portfolio
+from . import VERSION, dialogue, pack, registry, portfolio, remediation, reglens, trend_risk
 from .assistant import Conversation, project_rows
 from .deliver import Publications
 from .documents import make_document
 from .projects import (
+    BLUEPRINT,
     CATEGORIES,
     PHASES,
     RANK,
@@ -29,6 +30,7 @@ from .util import UserError, check, clean, day, now
 class Studio(ReadingEngine, Conversation, Publications, Service):
     def __init__(self, folder=None, source=None, area="isolated", pack_path=None):
         self.area = area
+        self.reglens = reglens.load()
         self.pack_path = pack_path if source is None else None
         store = Store(folder)
         super().__init__(source if source is not None else LocalFiles(store), store)
@@ -48,6 +50,11 @@ class Studio(ReadingEngine, Conversation, Publications, Service):
                     feed_issue = str(exc)
             return dict(
                 release=VERSION,
+                dialogueVersion=3,
+                regLens=self.reglens.summary,
+                trendEnabled=trend_risk.settings(self.store.state,self.area)["enabled"],
+                trendWindow=trend_risk.settings(self.store.state,self.area)["window"],
+                riskRev=trend_risk.settings(self.store.state,self.area)["rev"],
                 packStamp=feed_hash,
                 packIssue=feed_issue,
                 area=self.area,
@@ -83,7 +90,7 @@ class Studio(ReadingEngine, Conversation, Publications, Service):
                     }
                     for a in reversed(self.store.state["chats"])
                 ],
-                labels=dict(phases=PHASES, skills=CATEGORIES, states=STATES, priorities=RANK),
+                labels=dict(blueprint=[row[0] for row in BLUEPRINT], phases=PHASES, skills=CATEGORIES, states=STATES, priorities=RANK),
                 active=next(
                     (dict(j) for j in list(self.jobs.values()) if j["state"] == "running"), None
                 ),
@@ -107,7 +114,7 @@ class Studio(ReadingEngine, Conversation, Publications, Service):
         )
         files = []
         for a in rows:
-            d, raw = make_document(a)
+            d, raw = make_document(a, optional_policy=center == "internal")
             d.update(
                 module=center,
                 issuer=clean(a.get("issuer", ""), "机关或部门", 130, True),
@@ -117,9 +124,34 @@ class Studio(ReadingEngine, Conversation, Publications, Service):
                 project=clean(b.get("project", ""), "项目编号", 50, True),
                 linkedTask=clean(b.get("task", ""), "任务编号", 50, True),
             )
+            if center == "internal" and "manualFields" in a:
+                manual = a["manualFields"]
+                check(isinstance(manual, list) and len(manual) <= len(registry.POLICY_FIELDS)
+                      and all(isinstance(k, str) and k in registry.POLICY_FIELDS for k in manual),
+                      "请核对手动修改的制度字段。")
+                d["manualFields"] = sorted(set(manual))
             files.append((d, raw))
         check(sum(len(x[1]) for x in files) <= 8 * 1024 * 1024, "本批文件合计不能超过 8 MB。")
-        return self.store.add_batch(files)
+        keep = b.get("carryProofs", [])
+        check(isinstance(keep, list) and all(isinstance(i,str) for i in keep)
+              and len(set(keep))==len(keep) and len(keep)+len(files)<=12, "请核对送验范围，合计最多 12 份证明。")
+        if keep or "proofRev" in b:
+            check(center=="tasks" and b.get("task") and b.get("project") and type(b.get("proofRev")) is int,
+                  "复用证明需要指定相同项目、任务及版本。")
+        selection = dict(keep_proofs=keep, project_rev=b.get("proofRev"))
+        if b.get("verify") is True:
+            check(center == "tasks" and b.get("consent") is True, "请确认上传材料的验证范围。")
+            with self.lock, self.store.lock:
+                t = remediation.task_by_id(self.store.state, b.get("project"), b.get("task"))
+                check(t and t.get("source"), "该证明未关联差异任务。")
+                docs = self.store.add_batch(files, **selection)
+                try:
+                    job = portfolio.start(self, dict(verifyTask=t["id"], project=b["project"],
+                                                     consent=True, generation=b.get("generation")))
+                except UserError as exc:
+                    return dict(docs=docs, verifyJob=None, verifyMessage="证明已保存。" + exc.message + "可在任务中重新验证。")
+                return dict(docs=docs, verifyJob=job)
+        return self.store.add_batch(files, **selection)
 
     def project_update(self, action, b):
         with self.store.mutate() as st:
@@ -138,6 +170,8 @@ class Studio(ReadingEngine, Conversation, Publications, Service):
                         )
                         p["current"] = b["current"]
                 elif action == "work-item":
+                    from .resolutions import ensure_open
+                    ensure_open(st,p,remediation.task_by_id(st,p["id"],b.get("task")))
                     apply_task(p, b)
                 elif action == "risks":
                     check(
@@ -186,6 +220,10 @@ class Studio(ReadingEngine, Conversation, Publications, Service):
             return self.stop_themes(b)
         if action == "update-external":
             return registry.update_metadata(self.store, b)
+        if action == "update-policy":
+            with self.lock:
+                check(not self.busy(), "请等本次分析完成后再保存制度信息。", 409)
+                return registry.update_metadata(self.store, b, internal=True)
         if action == "register-policy":
             return registry.register_policy_version(self.store, b)
         if action == "version-compare":
@@ -204,16 +242,28 @@ class Studio(ReadingEngine, Conversation, Publications, Service):
             return perform(self, action, b)
         if action == "overview":
             return self.overview()
+        if action == "reglens-query":
+            return self.reglens.export_view()
+        if action == "resolve-tasks":
+            from .resolutions import resolve
+            with self.lock:
+                check(not self.busy(), "请等当前分析或验证结束后再核对分工。",409)
+                return resolve(self.store,b)
+        if action == "recognize-proof":
+            from .ocr import recognize
+            return recognize(b)
         if action == "intake":
             return self.intake(b)
         if action == "matrix-detail":
-            return portfolio.detail(self.store.state, clean(b.get("id"), "批次", 50))
+            return trend_risk.display_batch(portfolio.detail(self.store.state, clean(b.get("id"), "批次", 50)))
         if action == "matrix-delete":
             return portfolio.delete_batch(self, b)
         if action == "policy-match":
             return portfolio.start(self, b)
         if action == "matrix-task":
             return portfolio.dispatch_task(self.store, b)
+        if action == "matrix-plan":
+            return portfolio.backfill(self.store, b)
         if action == "matrix-report":
             with self.store.lock:
                 return portfolio.report(self.store, b)
@@ -236,7 +286,16 @@ class Studio(ReadingEngine, Conversation, Publications, Service):
         if action == "ask":
             return self.ask(b)
         if action == "answer":
-            return self.answer_by_id(b.get("id"))
+            with self.store.lock:
+                record = self.answer_by_id(b.get("id"))
+                if b.get("withHistory") is not True:
+                    return record
+                # Start from the selected answer itself. A removed parent, an
+                # expired local result or changed scope ends the visible chain.
+                chats = [*self.store.state["chats"], *getattr(self, "_local_lookups", ())]
+                thread = dialogue.chain(chats, dict(record, parent=record["id"], quickLookup=True),
+                                        record.get("clause"))
+                return dict(record, trail=thread[:-1])
         if action == "forget":
             check(b.get("confirm") is True, "请先确认移除这条问答。")
             with self.store.mutate() as st:

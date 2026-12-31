@@ -1,4 +1,4 @@
-"""从外规清单提交的解读由工作区服务负责。浏览器只收状态，不持有执行权。"""
+"""从外规清单提交的解读由本机服务负责。浏览器只收状态，不持有执行权。"""
 
 from __future__ import annotations
 
@@ -487,7 +487,7 @@ class ReadingEngine(thematic.ThemeJobs):
         return self.enqueue_reading(b)
 
     def enqueue_reading(self, b):
-        check(self.wiki.local, "当前连接的是共享资料源，请从外规中心选择可用的私有工作区。")
+        check(self.wiki.local, "当前连接的是共享资料源，请从外规中心选择可用的本机工作区。")
         check(b.get("consent") is True, "请先确认使用已配置的模型解读外规。", 403)
         p = self.provider
         check(p and p.eid == b.get("generation"), "请先配置或确认模型。", 409)

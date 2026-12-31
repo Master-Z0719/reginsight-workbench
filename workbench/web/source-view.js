@@ -1,5 +1,5 @@
 "use strict";
-// 原件保存在当前工作区。页码来自导入记录，只有连续文字匹配成功才在 PDF 上标记。
+// 原件留在本机。页码来自导入记录，只有连续文字匹配成功才在 PDF 上标记。
 let srcActive = null,
   srcModule = null;
 function srcRelease() {
@@ -425,12 +425,27 @@ async function srcPage(n, refresh = false) {
     else srcText(s, "此页无法渲染，已切换为文字对照。");
   }
 }
+// Imported paragraphs and the reader's analysis parts can use different
+// identifiers. Resolve the exact text and location, never a guessed id suffix.
+function srcResolveAnchor(parts,target){
+  if(!target)return target;
+  const q=srcClean(target.quote);
+  const byId=target.sid&&parts.find(p=>p.sid===target.sid);
+  const atLocation=parts.filter(p=>target.loc&&p.loc===target.loc);
+  const fits=p=>q&&srcUnique(srcClean(p.text),q)>=0;
+  if(byId && (!q||fits(byId)))return target;
+  const nearby=atLocation.filter(fits);
+  const matches=nearby.length?nearby:parts.filter(fits);
+  const part=matches.length===1?matches[0]:atLocation.length===1?atLocation[0]:null;
+  if(!part)return target;
+  return {...target,sid:part.sid,loc:part.loc,path:part.path};
+}
 async function sourceFor(t, ref = readingTarget) {
   const doc = fileBy(ref);
   if (!doc) throw Error("当前工作区未找到这份原件。");
   if (srcActive?.doc.id === ref && riSide === "source") {
     const s = srcActive;
-    s.target = t;
+    s.target = srcResolveAnchor(s.parts,t);
     if (s.text) return srcText(s);
     if (s.pdf) return srcSeek(s);
     return;
@@ -449,19 +464,13 @@ async function sourceFor(t, ref = readingTarget) {
     words: new Map(),
   };
   srcActive = s;
-  riShow("source", "原文定位", '<p class="ri-secondary">正在读取工作区原件…</p>', true);
+  riShow("source", "原文定位", '<p class="ri-secondary">正在读取原件…</p>', true);
   const data =
     ref === readingTarget && readingInfo ? readingInfo : await api("reading-detail", { id: ref });
   if (srcActive !== s) return;
   s.parts = data.parts;
   s.items = srcCatalog(data);
-  if (t && !t.sid) {
-    const q = srcClean(t.quote);
-    const p =
-      s.parts.find((p) => p.loc.includes(t.loc) && srcClean(p.text).includes(q)) ||
-      s.parts.find((p) => srcClean(p.text).includes(q));
-    if (p) s.target = { ...t, sid: p.sid, loc: p.loc, path: p.path };
-  }
+  s.target = srcResolveAnchor(s.parts,t);
   if (s.kind !== "pdf") return srcText(s);
   try {
     const [module, raw] = await Promise.all([

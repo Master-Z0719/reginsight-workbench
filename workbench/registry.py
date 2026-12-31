@@ -27,6 +27,8 @@ METADATA = {
     "series": ("归档名称", 160),
 }
 FIELDS = (*METADATA, "date", "effective", "until", "status")
+POLICY_FIELDS = frozenset(FIELDS) - {"series"}
+POLICY_BASIS = frozenset({"title", "version", "status", "effective", "until"})
 
 
 def needs_review(g):
@@ -147,11 +149,19 @@ def selection(st, ids, limit=LIMIT):
     return [external(st, k) for k in ids]
 
 
-def update_metadata(store, b):
+def update_metadata(store, b, *, internal=False):
+    """只改目录字段。内规和外规各自检查所属中心，原件和历史结果保留。"""
     values = b.get("fields")
-    check(isinstance(values, dict) and values and set(values) <= set(FIELDS), "请核对待修改字段。")
+    allowed = POLICY_FIELDS if internal else set(FIELDS)
+    check(isinstance(values, dict) and values and set(values) <= allowed, "请核对待修改字段。")
     with store.mutate() as st:
-        d = external(st, b.get("id"))
+        if internal:
+            ref = b.get("id")
+            d = st["files"].get(ref) if isinstance(ref, str) else None
+            check(d and d["module"] == "internal", "找不到这份制度，请刷新清单。", 404)
+            check(not d.get("sample"), "教学示例的登记信息不可修改。")
+        else:
+            d = external(st, b.get("id"))
         check(d.get("metaRev", 0) == b.get("rev"), "目录信息已更新，请刷新后重试。", 409)
         check(
             (d.get("reading") or {}).get("state") not in ("queued", "running", "stopping"),
@@ -162,10 +172,12 @@ def update_metadata(store, b):
         for k, v in values.items():
             if k in METADATA:
                 label, size = METADATA[k]
+                if internal:
+                    label = {"title": "制度名称", "issuer": "责任部门", "topic": "业务标签"}.get(k, label)
                 d[k] = clean(v, label, size, k not in ("title", "version"))
                 check("\n" not in d[k] and "\r" not in d[k], label + "不能包含换行。")
             elif k == "status":
-                check(v in KINDS, "请选择资料状态。")
+                check(isinstance(v, str) and v in KINDS, "请选择资料状态。")
                 d[k] = v
             else:
                 d[k] = day(v, True)
@@ -176,7 +188,7 @@ def update_metadata(store, b):
         check(
             not any(
                 x["id"] != d["id"]
-                and x["module"] == "external"
+                and x["module"] == d["module"]
                 and x["title"] == d["title"]
                 and x["version"] == d["version"]
                 for x in st["files"].values()
@@ -186,18 +198,25 @@ def update_metadata(store, b):
         )
         changes = {k: [before[k], d.get(k, "")] for k in FIELDS if d.get(k, "") != before[k]}
         if changes:
+            basis_changed = internal and not POLICY_BASIS.isdisjoint(changes)
+            check(not (basis_changed and d.get("verification")), "已核实的版本依据不可覆盖，请另行登记版本。")
             d["metaRev"] = d.get("metaRev", 0) + 1
             d.setdefault("edits", []).append(dict(at=now(), changes=changes))
             d["manualFields"] = sorted(set(d.get("manualFields", [])) | set(changes))
             from .source import classify_text
 
             d.update(classify_text(d))
+            if internal:
+                if basis_changed:
+                    d["policyRev"] = d.get("policyRev", 0) + 1
+                    st.get("policyProfiles", {}).pop(d["id"], None)
+                return doc_summary(d)
             # 通知针对客户看过的那一版。只改目录也可能改变适用范围和生效日。
             for sub in st.get("watch", []):
                 if d["id"] in sub.get("seen", ()):
                     sub["seen"].remove(d["id"])
             st["watchRev"] = st.get("watchRev", 0) + 1
-        return entry(d, st, date.today().isoformat())
+        return doc_summary(d) if internal else entry(d, st, date.today().isoformat())
 
 
 def register_policy_version(store, b):
@@ -376,7 +395,7 @@ def special_analysis(service, b):
     from .signals import normalize
     from .topics import search_terms
 
-    check(service.wiki.local, "此入口用于外规中心已导入的工作区资料。")
+    check(service.wiki.local, "此入口用于外规中心已导入的本机资料。")
     picked = service.offer(b) if b.get("ticket") else None
     with service.store.lock:
         st = service.store.state
@@ -658,7 +677,7 @@ def _report_comparisons(case, files):
 
 def batch_export(store, b):
     """便携包无脚本，目录与每份报告共用导出时的核对进度。"""
-    from .portfolio import batches, catalog_snapshot, is_current, GAPS, _text_stats
+    from .portfolio import batches, catalog_snapshot, is_current, GAPS, _text_stats, _display_state, INCOMPLETE
     from .thematic import exported
 
     st = store.state
@@ -667,7 +686,7 @@ def batch_export(store, b):
     latest, unresolved = {}, {}
     for batch in batches(st):
         key = batch["external"]
-        if key not in snapshots or key in latest or not is_current(batch, snapshots[key]):
+        if key not in snapshots or key in latest or not is_current(batch, snapshots[key], st):
             continue
         usable = (_text_stats(batch)["textCompared"] if batch.get("textOnly")
                   else any(r["status"] != "待补证" for r in batch["rows"]))
@@ -690,8 +709,8 @@ def batch_export(store, b):
             values = row["review"]
             matrix = latest.get(d["id"]) or unresolved.get(d["id"])
             if matrix and values:
-                states = [r["status"] for r in matrix["rows"]]
-                values = dict(values, compared=len(states), proof=states.count("待补证"),
+                states = [_display_state(r) for r in matrix["rows"]]
+                values = dict(values, compared=len(states), proof=states.count("待补证"), failed=states.count(INCOMPLETE),
                               gaps=sum(s in GAPS for s in states), pendingMatch=0, reviewed=0,
                               **_text_stats(matrix))
             audit = (d.get("reading") or {}).get("autoAudit")

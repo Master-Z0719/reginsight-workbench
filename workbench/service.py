@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 from datetime import date
-from threading import Lock, Thread
+from threading import RLock, Thread
 
 from . import VERSION
 from .assurance import (
@@ -38,7 +38,8 @@ class Service:
         self.wiki = wiki
         self.store = store or Store()
         self.provider = None
-        self.lock = Lock()
+        # 上传证明和安排验收需在同一个临界区内完成，后者复用标准作业入口。
+        self.lock = RLock()
         self.plans = {}
         self.jobs = {}
         self.offers = {}

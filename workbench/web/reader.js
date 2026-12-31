@@ -146,7 +146,7 @@ function riHeader(d) {
         : "发布日期待核实",
     d.effective ? d.effective + " 生效" : "生效日期待核实",
   ];
-  const matrix = c.record && riLatestBatch(b => b.record === c.record);
+  const matrix = c.record && ((typeof thTrace==="function" && thTrace().batch) || riLatestBatch(b => b.record === c.record));
   const compareAction = matrix ? "pm-view" : "rd-compare";
   const compareLabel = matrix?.textOnly ? "文本对照" : "差异分析";
   const compareId = matrix?.id || c.record;
@@ -181,8 +181,8 @@ function riDetails(d, notes = []) {
     p = c.profile,
     r = c.reading,
     s = c.snapshot || {},
-    matrix = c.record && riLatestBatch(b => b.record === c.record),
-    v = matrix ? {compared:matrix.total,gaps:matrix.gaps,proof:matrix.pending} : c.review;
+    matrix = c.record && ((typeof thTrace==="function" && thTrace().batch) || riLatestBatch(b => b.record === c.record)),
+    v = matrix ? {compared:matrix.total-(matrix.execution?.failed||0),gaps:matrix.gaps,proof:matrix.pending,failed:matrix.execution?.failed} : c.review;
   const pairs = [
     ["适用主体", p.role || r.role],
     ["业务范围", p.scope || d.topic || p.topic],
@@ -191,7 +191,7 @@ function riDetails(d, notes = []) {
     ["解读模型", r.model || p.model],
     ["收录版本", d.displayVersion],
     ["原始文件", d.filename],
-    ["资料来源", d.packInfo ? "示例文档库 · 文本版" : ""],
+    ["资料来源", d.packInfo ? "本机文档库 · 文本版" : ""],
     ["落款日期", d.packInfo?.signed],
     ["版本提示", d.packInfo?.sourceNote],
     ["失效日期", d.until],
@@ -201,7 +201,7 @@ function riDetails(d, notes = []) {
       matrix?.textOnly
         ? `文本对照 ${matrix.textCompared} / ${matrix.total} 项 · 文本差异 ${matrix.textGaps} 项 · 现行制度覆盖待补证`
         : v?.compared
-          ? `${v.gaps} 项差异 · ${v.proof} 项待补证 · 已对照 ${v.compared} 项`
+          ? `${v.gaps} 项差异 · ${v.proof} 项待补证${v.failed?" · "+v.failed+" 项复核未完成":""} · 已对照 ${v.compared} 项`
           : "未对标",
     ],
   ];
@@ -336,7 +336,7 @@ function readerTab(tab) {
   readingTab = ["quick", "review"].includes(tab) ? tab : "themes";
   if (riSide === "candidates") riClose();
   if (riSide === "source") riClose();
-  if (riSide === "chat" && riAsk) readerAsk("file", false);
+  if (riAsk && qa.open) readerAsk("file", false);
   paintDetail();
   readerRemember();
 }
@@ -359,7 +359,7 @@ function riEmptyDoc(d) {
       ? "可以继续处理其他工作。解读完成后，右上角将出现提醒。"
       : done
         ? "可从原件查看完整条文。"
-        : "正文保存在私有云工作区，可从上方开始或继续解读。",
+        : "正文保留在当前工作区，可从上方开始或继续解读。",
     button("src-open", "查看原件", "book", "light"),
   );
 }
@@ -384,9 +384,13 @@ function riShow(kind, title, html, wide = false) {
   const isNew = el.hidden || el.dataset.closing === "1",
     switching = riSide !== kind;
   if (isNew) riPaneReturn = document.activeElement;
-  const returnChat = kind === "source" && riSide === "chat";
+  const returnChat = kind === "source" && (qa.open || (!isNew && el.dataset.fromChat==="1"));
+  el.dataset.fromChat=returnChat?"1":"";
+  if(qa.open)el.dataset.fromWide=qa.wide?"1":"";
+  if(qa.open)qaClose(false);
   if (riSide === "source" && switching) srcRelease();
   riSide = kind;
+  qaLabels();
   el.dataset.kind = kind;
   el.className = wide ? "ri-wide" : "";
   el.innerHTML = `<div class="ri-sheet-title"><h2 id="ri-sheet-title">${esc(title)}</h2><div class="ri-side-buttons">${returnChat ? riLink("rv-return-chat", "返回问答") : ""}${ib("rv-close", "关闭侧栏", "close")}</div></div><div class="ri-sheet-body" id="ri-sheet-body">${html}</div>`;
@@ -402,6 +406,7 @@ function riClose(immediate = false) {
     riPaneReturn.focus({ preventScroll: true });
   riSide = "";
   riPaneReturn = null;
+  qaLabels();
   if (immediate) {
     motionShow(el, false, "drawer", true);
     el.innerHTML = "";
@@ -429,9 +434,7 @@ function riChatHead() {
 }
 function riOpenChat(focus = true) {
   if (current !== "external" || !state.externalLocal) return;
-  riShow("chat", "外规问答", riChatHead() + assistantPanel(false));
-  wireChat();
-  if (focus) $("asktext")?.focus({ preventScroll: true });
+  qaOpen(focus);
 }
 function readerAsk(mode, focus = true) {
   const scope = null;
@@ -467,7 +470,7 @@ async function riImpact() {
   riShow(
     "impact",
     "业务影响与关联文件",
-    `<p class="ri-secondary">基于现有解读和工作区已收录资料。相同业务标签仅作为核查线索。</p>
+    `<p class="ri-secondary">基于现有解读和已收录资料。相同业务标签仅作为核查线索。</p>
  <h3>涉及主体（${areas.length}）</h3>${areas.map((a) => `<details class="ri-more"><summary>${esc(a.name)} · ${a.clauses.length} 条</summary>${a.clauses.map((g) => `<div>${riLink("rv-impact-item", g.code + "　" + g.title, g.ids[0])}</div>`).join("")}</details>`).join("")}
  ${v.studies?.length ? `<details class="ri-more"><summary>本文件的其他分析（${v.studies.length}）</summary>${libRelated(v.studies)}</details>` : ""}
  <h3>可能受影响的内规（${v.internal.length}）</h3>${v.internal.map((r) => link(r, true)).join("") || "<p>暂未找到明确引用或同主题内规。</p>"}
@@ -489,7 +492,8 @@ function readerAction(a, id) {
     case "rv-close":
       return riClose();
     case "rv-return-chat":
-      return riOpenChat();
+      qa.wide=$("ri-sheet").dataset.fromWide==="1";
+      return qaOpen();
     case "rv-impact":
       return riImpact();
     case "rv-impact-item":
@@ -513,10 +517,59 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+// Render the common text structures used in answers. Only verified citations
+// get actions. Model HTML, links, filenames and code are always inert text.
+function riAnswerBlocks(text, refs){
+  const lines=String(text).replace(/\r\n?/g,"\n").split("\n");
+  const inline=s=>s.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/g).map((part,i)=>
+    i%2===0?refs(part):part.startsWith("**")?"<strong>"+refs(part.slice(2,-2))+"</strong>":
+    "<code>"+esc(part.slice(1,-1))+"</code>").join("");
+  const cells=s=>s.trim().replace(/^\||\|$/g,"").split("|").map(s=>s.trim());
+  const row=(values,tag)=>"<tr>"+values.map(v=>"<"+tag+">"+inline(v)+"</"+tag+">").join("")+"</tr>";
+  const out=[];
+  let group=null;
+  const closeList=()=>{if(group){out.push("</"+group+">");group=null}};
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i], trim=line.trim();
+    const item=/^([-*•+]|\d+[.)、])\s+(.+)$/.exec(trim);
+    if(item){
+      const type=/^\d/.test(item[1])?"ol":"ul";
+      if(group!==type){
+        closeList();group=type;
+        out.push(type==="ol"?'<ol start="'+parseInt(item[1],10)+'">':"<ul>");
+      }
+      out.push("<li>"+inline(item[2])+"</li>");
+      continue;
+    }
+    closeList();
+    if(!trim)continue;
+    if(trim.startsWith("```")){
+      const code=[];
+      while(++i<lines.length&&!lines[i].trim().startsWith("```"))code.push(lines[i]);
+      out.push("<pre><code>"+esc(code.join("\n"))+"</code></pre>");
+    }else if(/^>\s+/.test(trim)){
+      const quotes=[trim.slice(1).trim()];
+      while(i+1<lines.length&&/^>\s+/.test(lines[i+1].trim()))quotes.push(lines[++i].trim().slice(1).trim());
+      out.push("<blockquote>"+quotes.map(inline).join("<br>")+"</blockquote>");
+    }else if(/^#{1,6}\s+/.test(trim)){
+      out.push("<h4>"+inline(trim.replace(/^#{1,6}\s+/,""))+"</h4>");
+    }else if(trim.includes("|")&&lines[i+1]?.includes("|")&&cells(lines[i+1]).every(v=>/^:?-{2,}:?$/.test(v))){
+      const head=cells(trim);
+      const body=[];
+      i++;
+      while(i+1<lines.length&&lines[i+1].includes("|"))body.push(row(cells(lines[++i]),"td"));
+      out.push('<div class="qa-table" tabindex="0"><table><thead>'+row(head,"th")+"</thead><tbody>"+body.join("")+"</tbody></table></div>");
+    }else{
+      out.push("<p>"+inline(line)+"</p>");
+    }
+  }
+  closeList();
+  return '<div class="qa-rich">'+out.join("")+"</div>";
+}
+
 function riRenderMessage(a) {
   const linked = new Set();
-  const parts = String(a.answer || "").split(/(\[S\d+\]|【S\d+】)/g);
-  const html = parts
+  const refsIn = text => text.split(/(\[S\d+\]|【S\d+】)/g)
     .map((v) => {
       if (!/^(?:\[S\d+\]|【S\d+】)$/.test(v)) return esc(v);
       const i = a.citations.findIndex((c) => c.eid === v.slice(1, -1));
@@ -525,12 +578,14 @@ function riRenderMessage(a) {
       return riLink("source", "[" + String(i + 1) + "]", a.id + "/" + i, "ri-inline-ref");
     })
     .join("");
+  const raw=a.model==="本机全文核对"?qaCopyBody(a):String(a.answer || "");
+  const html=a.mode==="ai"||a.taskView ? riAnswerBlocks(raw,refsIn) : `<div class="paragraphs">${refsIn(raw)}</div>`;
   const refs = a.citations
     .map((r, i) =>
       linked.has(i) || fileBy(r.ref)?.module !== "external"
         ? ""
-        : riLink("source", "依据 " + (i + 1) + " · " + crop(r.loc, 30), a.id + "/" + i),
+        : riLink("source", (a.model==="本机全文核对"?"查看原文":"依据 " + (i + 1)) + " · " + crop(r.loc, 30), a.id + "/" + i),
     )
     .filter(Boolean);
-  return `<div class="paragraphs">${html}</div>${refs.length ? `<div class="ri-inline-refs">${refs.join("")}</div>` : ""}`;
+  return `${html}${refs.length ? `<div class="ri-inline-refs">${refs.join("")}</div>` : ""}`;
 }

@@ -1,36 +1,19 @@
-"""单用户云端资料库。只把随机编号、关系和更新时间留在明文字段。"""
+"""单用户工作区资料库。只把随机编号、关系和更新时间留在明文字段。"""
 
 from __future__ import annotations
 
 import copy
 import json
 import os
-import zlib
 from pathlib import Path
 from threading import RLock
-
-from cryptography.fernet import Fernet, InvalidToken
 
 from .documents import doc_summary
 from .projects import connect_study
 from .util import UserError, check, dumps, now, uid
 
 
-def private_dir():
-    return Path.home() / ".local" / "share" / "reginsight" / "workspace"
-
-
-def workspace_cipher(folder):
-    # 与资料库分开保存，每个私有环境独立初始化。此密钥与模型 API Key 无关。
-    key = folder.with_name("." + folder.name + ".key")
-    if not key.exists():
-        check(not (folder / "workspace.ri").exists() and not any(folder.glob("*.source")),
-              "工作区缺少加密密钥，已停止读取。", 500)
-        with os.fdopen(os.open(key, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as out:
-            out.write(Fernet.generate_key())
-            out.flush()
-            os.fsync(out.fileno())
-    return Fernet(key.read_bytes())
+from .workspace_backend import WorkspaceBackend, private_dir
 
 
 def summary(c):
@@ -70,7 +53,7 @@ MODULES = {
     "penalty": "监管处罚",
     "gaps": "差异分析",
     "tasks": "监管内化任务",
-    "outputs": "交付物中心",
+    "outputs": "报告与草案",
 }
 
 
@@ -128,13 +111,13 @@ def _detach_study(st, case):
     del st["cases"][case["id"]]
 
 
-class Store:
-    """独立工作区。元数据和正文采用一个原子快照，原件和快照按工作区加密。"""
+class Store(WorkspaceBackend):
+    """独立工作区。元数据和正文采用一个原子快照，存储由对应运行环境提供。"""
 
     def __init__(self, folder=None):
         self.folder = Path(folder or private_dir()).resolve()
         self.folder.mkdir(exist_ok=True, parents=True)
-        self.cipher = workspace_cipher(self.folder)
+        self._init_backend()
         self.path = self.folder / "workspace.ri"
         self.lock = RLock()
         self.state = (
@@ -142,18 +125,10 @@ class Store:
             if self.path.exists()
             else dict(schema=2, files={}, projects={}, cases={}, chats=[])
         )
-        check(self.state.get("schema") == 2, "工作区格式不支持，已停止读取。")
+        check(self.state.get("schema") == 2, "本机工作区格式不支持，已停止读取。")
         self.stamp = self._stat()
-
-    def _seal(self, data):
-        return b"RIC1" + self.cipher.encrypt(zlib.compress(data, 3))
-
-    def _unseal(self, data):
-        check(data.startswith(b"RIC1"), "云端工作区文件格式不正确。", 500)
-        try:
-            return zlib.decompress(self.cipher.decrypt(data[4:]))
-        except (InvalidToken, zlib.error):
-            raise UserError("无法验证工作区数据，请检查资料与密钥是否来自同一工作区。", 500) from None
+        from .remediation import upgrade
+        upgrade(self.state)
 
     def _stat(self):
         st = self.path.stat() if self.path.exists() else None
@@ -176,7 +151,7 @@ class Store:
             with tmp.open("xb") as f:
                 f.write(data)
                 f.flush()
-                os.fsync(f.fileno())
+                self._sync_file(f)
             os.replace(tmp, path)
         finally:
             tmp.unlink(missing_ok=True)
@@ -198,13 +173,28 @@ class Store:
     def add(self, doc, raw):
         return self.add_batch([(doc, raw)])[0]
 
-    def add_batch(self, files):
+    def add_batch(self, files, *, keep_proofs=(), project_rev=None):
         check(1 <= len(files) <= 12, "一次添加 1 至 12 份资料。")
         created = []
         result = []
         try:
             with self.mutate() as st:
                 already = {(d["module"], d["title"], d["version"]) for d in st["files"].values()}
+                proofs = {}
+                if project_rev is not None or keep_proofs:
+                    from .remediation import task_by_id
+                    pid, tid = files[0][0].get("project"), files[0][0].get("linkedTask")
+                    task = task_by_id(st,pid,tid)
+                    check(task and task.get("source") and st["projects"][pid]["rev"]==project_rev,
+                          "项目或证明已变动，请刷新后重新核对送验清单。",409)
+                    check(all(f.get("linkedTask")==tid and f.get("project")==pid and f["module"]=="tasks"
+                              for f,_ in files), "一批只能用于同一项任务。")
+                    check(len(keep_proofs)+len(files)<=12 and len(set(keep_proofs))==len(keep_proofs),
+                          "本次送验最多 12 份，不能重复选择。")
+                    for key in keep_proofs:
+                        old = st["files"].get(key)
+                        check(old and old.get("linkedTask")==tid and old.get("project")==pid and old["module"]=="tasks",
+                              "所选历史证明已不可用，或不属于本任务。",409)
                 for f, raw in files:
                     d = dict(f)
                     from .source import classify_text
@@ -222,8 +212,11 @@ class Store:
                         p = st["projects"].get(d["project"])
                         check(p, "关联的项目已变化，请重新选择。")
                         if d["linkedTask"]:
+                            from .resolutions import ensure_open
+                            linked = next((t for t in p["work"] if t["id"]==d["linkedTask"]),None)
+                            ensure_open(st,p,linked)
                             check(
-                                any(t["id"] == d["linkedTask"] for t in p["work"]),
+                                linked,
                                 "所选任务与项目不对应。",
                             )
                         p["updated"] = now()
@@ -244,7 +237,13 @@ class Store:
                     self._save(path, self._seal(raw))
                     created.append(path)
                     st["files"][d["id"]] = d
+                    if d["module"] == "tasks" and d["linkedTask"]:
+                        proofs.setdefault((d["project"], d["linkedTask"]), []).append(d["id"])
                     result.append(doc_summary(d))
+                if proofs:
+                    from .remediation import task_by_id, update_evidence
+                    for (pid, tid), ids in proofs.items():
+                        update_evidence(st, st["projects"][pid], task_by_id(st, pid, tid), [*keep_proofs, *ids])
         except BaseException:
             for item in created:
                 item.unlink(missing_ok=True)
@@ -400,6 +399,11 @@ class Store:
                     del st["files"][ref]
                     if d.get("project"):
                         p = st["projects"][d["project"]]
+                        if d.get("linkedTask") and d["module"] == "tasks":
+                            from .remediation import task_by_id, update_evidence
+                            t = task_by_id(st, p["id"], d["linkedTask"])
+                            if t and ref in t.get("proofIds", []):
+                                update_evidence(st, p, t, [i for i in t["proofIds"] if i != ref])
                         p.update(rev=p["rev"] + 1, updated=now())
                 else:
                     raise UserError("类型不存在。")

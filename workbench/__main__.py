@@ -23,7 +23,7 @@ def main():
     directory = args.data_dir.resolve()
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     with FileLock(str(directory / "session.lock"), timeout=0):
-        studio = Studio(directory, area="isolated")
+        studio = Studio(directory, area="trend")
         with Server(studio, args.port) as server:
             print("RegInsight", server.url, flush=True)
             server.serve_forever()

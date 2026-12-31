@@ -21,6 +21,9 @@ if ! cmp -s requirements.txt "$app/installed.txt"; then
     "$envdir/bin/python" -m pip install --disable-pip-version-check -q -r requirements.txt
     cp requirements.txt "$app/installed.txt"
 fi
+if [[ ! -s "模拟资料库/RegLens-模拟监管处罚.sqlite3" || ! -s "模拟资料库/RegLens-模拟监管处罚.csv" ]]; then
+    "$envdir/bin/python" -B -m workbench.reglens_sample --day 2026-12-25
+fi
 nohup "$envdir/bin/python" -B -m workbench >"$app/server.log" 2>&1 </dev/null &
 pid=$!
 for step in {1..30}; do

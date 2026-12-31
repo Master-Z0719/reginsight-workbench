@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from math import ceil
 
 from .brief import consolidate, document_sections
+from .anchors import align_outline
 from .dimensions import preceding_standards
 from .inference import SYSTEM, RecoverableReply, batches
 from .signals import MODAL, NEG, NUM, PERMIT, flipped_prohibition
@@ -15,6 +16,7 @@ from .util import UserError, check, clean, compact, dumps, source_quote
 
 
 OUTLINE = SYSTEM + """
+归纳仅用于阅读导航。保留每一项原始义务的适用范围、条件和例外。正文和附件同等核查。附件或字段说明明确指向某一正文义务时，随该义务归属，勿归入临近的实施条款。独立的检查周期、档案保管、数据报送等不能因部门相同就共用结论。
 先把同一外规的可核查动作 rows 归并成工作笔记，供下一步通读全篇、提炼少量解读重点。
 先通读全部行，找出各动作共同服务的业务对象、控制目的和业务事件，再为每个主题拟一个简洁、具体的中文标题。
 同一控制点的步骤、例外、补救、留痕和不同主体分工应整合，即使分散在不相邻条款。不要逐项照抄动作作标题，
@@ -30,6 +32,7 @@ previous 是已核对的标题，业务目的相同时逐字复用该标题，�
 """
 
 WRITE = SYSTEM + """
+区分原文、解读、建议。监管要求中的每个动作、条件、禁止、例外都必须有对应原句。逐一核对 items.condition，保留触发前提，不能将有条件的要求概括为无条件。禁止把建议的质量标准、系统字段、检查方法或监管方职权补写成机构义务。不同主体、不同起算点或不同业务阶段分别说清。引用附录时明确其补充的正文要求。
 面向银行业务经理，按同一份外规的核心事项撰写五维解读。每个 key 只写一份完整说明。
 先读所属原文章节、本组标题和全部材料，找出业务经理要把握的监管目的。五个维度沿同一条业务主线展开，
 依次回答为什么管、谁必须做什么、何时适用、实际怎样办、拿什么核查。输入再多也不另设子标题。
@@ -51,17 +54,20 @@ action 用简短动词短语概括核心动作，保留禁止方向。content �
 保留原文数值和单位，同组不同门槛分别说明。不同事项的适用条件、禁止范围不得相互套用。
 deadline 把每种动作的起算事件与期限、频率对应写清。初报、补报不能共用一个时限。不同期限按“动作　起算事件与期限”在同一字符串里用 JSON 换行符分行。原文只说“及时”则保留该词，
 不换算成天数。没有时限写“所引条文未规定具体时限”，不得照抄其他情形的期限。贷款期限分档、统计或测算周期属于业务条件，写入 content，不当成办事时限。
+原文 quote 优先于提取提示。区分选取对象所属期间与完成时点。检查某一期间形成的记录不能推出必须在该期间完成检查。仅对原文明示的履行期限填写 deadline。
 三、适用对象以原文为限。direct 写直接适用机构或角色及其业务边界，不推定未点名的机构均适用。
 indirect 写收件方、协作方或间接涉及的机构及角色，标出谁负责接收、谁仅配合；没有依据写“所引条文未指明其他相关方”。
 scenarios 写执行人员能识别的具体事件或业务场景。exemption 写明谁在什么条件下可豁免哪些环节、哪些义务仍保留；
 逐项检查本组的 quote、condition 或各段 exemption。法定但书、职责例外和适用范围排除也属于例外，
 即使没有点名豁免机构，也要在 exemption 中写明对应动作并保留原文限定语。仅对有例外的一项说明边界，
 不要扩展到同组其他事项。只有本组全部事项都没有例外，才写“所引条文未列明豁免情形”。
+“可以”或“最多可”表示权限及其上限，条件不再具备时“不得”表示禁止。不得将许可写成必做义务，不得把禁止行使权限写成豁免义务。豁免须有明确原文，必要时分别表述允许条件、禁止边界与真正免办的情形。
 四、操作要求为供复核的实施建议。steps 用 2 至 5 条不重复、有先后次序的短句，优先写 3 步。
 每步用具体动词开头，写清处理的对象、使用的材料或留下的记录，宜在 40 字内。不要给每步重复添加相同的管理套话。
 不编号，不把建议说成法定义务，区分正常流程和异常处理。不要凭空指定部门、系统或截止日。
 五、检查重点为供复核的建议。围绕本组最重要的失效场景，control 写可核验的控制点。
 redFlags 写检查时能观察到的异常迹象，不重复风险后果，不判定已违规。
+原文允许免办、无适用对象或未触发义务时，除非另有明文要求记录该情形，不得把未作记录、未出具证明、未报零值列为缺口。自选留痕可写作建议，不能列为强制检查依据。
 method 写从哪些业务抽样、取哪些记录、怎样交叉比对以及如何识别异常，勿复述操作步骤。
 
 tags 独立提炼 2 至 4 个不超过 24 字的具体业务标签，便于跨文件检索，避免“要求”“管理”等泛词。
@@ -112,6 +118,15 @@ DETAIL_FIELDS = {
 }
 
 
+_PERIOD_NAME = r"(?:当|本|上|该)(?:年度|季度|月份|周期|月|周|季|年|日|期)"
+_POPULATION = re.compile(r"(?:对|从|在|以|抽取|检查|核对|选取|统计|纳入|覆盖|涉及|仅限于?)("+_PERIOD_NAME+r")(?:(?:已|新|所|发生|生成|产生|形成|受理|办理|完成的|新增|签发|出具|入库|结清|记录的|到期的)|(?=[^内前末底于，。；]{2,16}(?:抽查|核对|检查|抽样|样本)))")
+
+
+def _populations(source):
+    return {v for v in _POPULATION.findall(compact(source)) if not re.search(
+        r"(?:应|须|应当|必须)(?:在|于)?" + v + r"(?:内|完成|办理)|" + v + r"(?:内|之内|底前|末前|结束前|届满前|最后)",compact(source))}
+
+
 def _records(case):
     """白名单投影。禁止把 case、内规、项目、匹配结果、复核意见或旧解读整块传给模型。"""
     from .auto_audit import subject_for
@@ -135,6 +150,8 @@ def _records(case):
                     row[k] = item[k]
             if row.get("subject"):
                 row["subject"] = subject_for(group, item)
+            if row.get("deadline") in _populations(quote):
+                row.pop("deadline")
             records[alias] = row
     return records, {alias: rid for rid, alias in origins.items()}
 
@@ -150,7 +167,7 @@ def _outlines(records):
             target=r.get("target", "")[:36],
         )
         # “暂停办理”“再行处理”等短动作脱离上下文无法辨识业务对象。
-        if len(row["task"]) < 10 or not row["target"]:
+        if len(row["task"]) < 10 or not row["target"] or r.get("condition"):
             row["context"] = (r.get("condition") or r["quote"])[:68]
         rows.append(row)
     return list(batches(rows, OUTLINE_COUNT, OUTLINE_SIZE))
@@ -417,7 +434,36 @@ def _join(*values):
     return "。".join(dict.fromkeys(v.rstrip("，,；;。 ") for v in values)) + "。"
 
 
+def _check_meaning(detail, items):
+    """Prevent polarity flips and duties inferred from population qualifiers."""
+    clauses = [compact(v.get(k,"")) for v in items for k in ("quote","condition","priorQuote") if v.get(k)]
+    source = "。".join(clauses)
+    for period in _populations(source):
+        check(not re.search(period+r"(?:内|之内|底前|末前|结束前|届满前|必须|须|应|完成)", compact(detail.get("deadline","")+"。"+detail.get("content",""))),
+              "请区分样本或统计对象的所属期间与办理时限，删除原文没有规定的完成期限。",502)
+    optional = re.findall(r"(?:最多|至多|仅)?可(?:以)?(?:再|自行|选择|予以|继续)?([\u4e00-\u9fff]{2,14})",source)
+    prohibited = re.findall(r"(?:不得|禁止|严禁|不可)(?:再|继续|进行)?([\u4e00-\u9fff]{2,14})",source)
+    exemption = compact(detail.get("exemption",""))
+    for phrase in prohibited:
+        action = phrase[:2]
+        if any(action in q for q in optional) and not re.search(
+                r"(?:免于|豁免|无需|无须|不必)[^。；，]{0,12}"+re.escape(action),source):
+            check(not re.search(r"(?<!不)(?:豁免|免于|免除|不必|无需|无须)[^，。；]{0,14}"+re.escape(action)+r"(?:的)?(?:操作|行为)?(?:义务|要求)?",exemption),
+                  "将有限许可及禁止条件写成了义务豁免。请分别写明何时允许、何时禁止，不得虚构必须执行的义务。",502)
+    if re.search(r"无需|无须|免于|豁免|可免|可以不|不必",source):
+        for phrase in re.split(r"[。；;、\n]",compact(detail.get("redFlags",""))):
+            marker = re.search(r"(?:无|没有|零|未发生|不存在|免于|无需)([^，,。；]{1,14}?)(?:的|[，,]|但|却|时|仍|而|未)(?:却|仍|但|而|未|没有)*"
+                               r"(?:按规定|对其|单独|另行|专门|进行)?(?:记录|登记|留痕|出具证明|保留凭证|报零)",phrase)
+            if not marker or marker[1] not in source:
+                continue
+            condition = re.escape(marker[1])
+            if re.search(condition+r"[^。；]{0,18}(?:无须|无需|免于|豁免|可免|可以不|不必)",source):
+                check(re.search(condition+r"[^。；]{0,42}(?:仍须|仍应|须|应|必须|同时|但需)[^。；]{0,14}(?:记录|登记|留痕|证明|凭证|报零)",source),
+                      "免办情形没有另列的记录义务，不能把没有记录免办情形列作异常。",502)
+
+
 def _check_duties(detail, items):
+    _check_meaning(detail, items)
     content = detail["content"]
     quotes = [r["quote"] for r in items]
     if all(NEG.search(r.get("task", "")) for r in items):
@@ -651,6 +697,7 @@ def synthesize(case, provider, stop, progress=None, *, draft=None, save=None):
         groups = consolidate(case, groups, origins,
                              lambda prompt, data, msg: _request(provider, stop, progress, msg, prompt, data),
                              finished=draft.get("sections"), save=save_sections)
+        groups = align_outline(case, groups, origins)
         plan = {name: [r["id"] for r in rows] for name, rows in groups.items()}
     analyses = dict(draft.get("valid", {}))
 

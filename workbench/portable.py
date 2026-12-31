@@ -118,12 +118,12 @@ def overview(v, audit=None):
         progress += f"　·　历史人工确认 {v['checked']} 段"
     if v.get("textOnly"):
         status = (f'文本对照 {v["textCompared"]} / {v["compared"]} 项　·　文本差异 {v["textGaps"]} 项'
-                  f'　·　依据不足 {v["compared"] - v["textCompared"]} 项。现行制度覆盖待补证，不计入正式覆盖率。')
+                  f'　·　依据不足 {v["compared"] - v["textCompared"] - v.get("failed",0)} 项。现行制度覆盖待补证，不计入正式覆盖率。')
     elif not v["compared"]:
         status = "尚未对照内规，无法判断覆盖情况。"
     else:
         status = "已对照 {compared} 项　·　待补证 {proof} 项　·　结论未定 {pendingMatch} 项".format(
-            **v
+            **dict(v,compared=v["compared"]-v.get("failed",0))
         )
         if v["reviewed"]:
             status += f"　·　人工确认 {v['reviewed']} 项"
@@ -131,4 +131,6 @@ def overview(v, audit=None):
             status += "　·　已识别差异 " + str(v["gaps"]) + " 项"
         elif not v["proof"] and not v["pendingMatch"] and v["reviewed"] == v["compared"]:
             status += "　·　已确认的对照项未发现差异"
+    if v.get("failed"):
+        status += f'　·　复核未完成 {v["failed"]} 项'
     return f'<p class="main">{escape(progress)}</p><p>{escape(status)}</p>'

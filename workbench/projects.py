@@ -103,7 +103,15 @@ def apply_task(p, b):
     if task_id:
         t = next((x for x in p["work"] if x["id"] == task_id), None)
         check(t, "未找到对应任务。")
+        if t.get("source"):
+            from .remediation import verified, reset
+            check(not verified(t), "已通过验收，请上传新的整改证明后重新验证。")
+            check(values["status"] != "已完成", "请上传整改证明，通过验证后任务会自动完成。")
+            if t.get("verification") and any(t.get(k) != values[k] for k in ("title", "next")):
+                reset(t, "任务要求已修改，需重新验证。")
         if any(values[k] != t.get(k) for k in values):
+            if t.get("source") and values.get("priority")!=t.get("priority"):
+                t["priorityEdited"]=True
             t["history"].append({k: t.get(k, "") for k in ["updated", *values]})
             t.update(**values, updated=now())
     else:
@@ -132,7 +140,8 @@ def connect_study(state, c, previous=None):
                     goal="逐条对照、修改建议和待补材料清单",
                     boundary=c.get("scope", "")[:600],
                 )
-            )
+            ),
+            standard=not c.get("automatic"),
         )
         projects[p["id"]] = p
         c["initiative"] = p["id"]
@@ -163,13 +172,16 @@ def issue_rows(c):
 
 
 def project_view(p, state):
+    from .resolutions import reviews as task_reviews
     c = state["cases"].get(p["current"])
     work = p["work"]
-    stats = Counter(t["status"] for t in work)
-    count = len(work)
+    review=task_reviews(state,p) if any(t.get("source") for t in work) else {}
+    current = [t for t in work if t["id"] not in review]
+    stats = Counter(t["status"] for t in current)
+    count = len(current)
     phases = []
     for i, label in enumerate(PHASES):
-        rows = [t for t in work if t["phase"] == label]
+        rows = [t for t in current if t["phase"] == label]
         done = sum(t["status"] == "已完成" for t in rows)
         started = any(t["status"] != "待处理" or t["progress"] > 0 for t in rows)
         milestone = (
@@ -185,19 +197,40 @@ def project_view(p, state):
             dict(name=label, done=done, total=len(rows), status=milestone if rows else "未安排")
         )
     reg = c["reg"] if c else {}
-    linked = [v for v in state["files"].values() if v.get("project") == p["id"] or v["id"] in p["files"]]
+    batch_ids = {t["source"]["batch"] for t in work if t.get("source")}
+    related = set()
+    for ref in batch_ids:
+        batch = state.get("matrix", {}).get(ref)
+        if batch:
+            related.add(batch["external"])
+            related.update(v["id"] for v in batch["policies"])
+    linked = [v for v in state["files"].values() if v.get("project") == p["id"]
+              or v["id"] in p["files"] or v["id"] in related]
     inputs = [v["title"] for v in linked if v["module"] == "external"]
     docs = [v["title"] for v in linked if v["module"] == "internal"]
     rules = [d["title"] for d in reg.get("documents", [])] or ([reg["title"]] if reg else [])
     active_filter = lambda r: r["study"] == p["current"] and any(q["id"] == r["rid"] for q in available)
     available = issue_rows(c)
     active_risks = [r for r in p["risks"] if active_filter(r)]
+    actual = {}
+    def public_task(t):
+        row = {k: v for k, v in t.items() if k not in ("history", "validationHistory", "autoKey")}
+        row["historyCount"] = len(t["history"])
+        if t.get("source"):
+            from .portfolio import _batch, catalog_snapshot, is_current
+            src = t["source"]
+            ref = src["batch"]
+            if ref not in actual:
+                b = _batch(state, ref)
+                actual[ref] = (not b, not b or not is_current(b, catalog_snapshot(state, b["external"]), state))
+            removed, outdated = actual[ref]
+            row["source"] = dict(src, removed=removed, outdated=outdated)
+            if t["id"] in review:
+                row["taskReview"]=review[t["id"]]
+        return row
     return dict(
         **{k: v for k, v in p.items() if k != "work"},
-        work=[
-            {k: v for k, v in t.items() if k != "history"} | {"historyCount": len(t["history"])}
-            for t in work
-        ],
+        work=[public_task(t) for t in work],
         phases=phases,
         external=rules or inputs,
         internal=[d["title"] for d in c["internal"]] if c and c["matches"] else docs,
@@ -206,9 +239,9 @@ def project_view(p, state):
         currev=c["rev"] if c else None,
         metrics=dict(
             total=count,
-            high=sum(t["priority"] == "高" for t in work),
+            high=sum(t["priority"] == "高" for t in current),
             remaining=count - stats["已完成"],
-            average=round(sum(t["progress"] for t in work) / count) if count else 0,
+            average=round(sum(t["progress"] for t in current) / count) if count else 0,
         ),
         artifacts=sum(v["module"] == "outputs" for v in linked),
         hasMatches=bool(c and c["matches"]),
@@ -216,7 +249,7 @@ def project_view(p, state):
 
 
 def ordered_tasks(projects):
-    todo = [(p, t) for p in projects for t in p["work"] if t["status"] != "已完成"]
+    todo = [(p, t) for p in projects for t in p["work"] if t["status"] != "已完成" and not t.get("taskReview")]
     today = date.today().isoformat()
     return sorted(
         todo,
@@ -245,7 +278,13 @@ def project_text(p):
         + ("、".join(v["code"] + " " + v["title"] for v in p["activeRisks"]) or "暂无人工标记"),
     ]
     for t in p["work"]:
+        trace = ""
+        if t.get("source"):
+            src = t["source"]
+            trace = (f'{src["regulation"]}　{src["code"]} → {src["row"]} → {t["code"]}　'
+                     f'{src["gap"]}　验收标准 {t["acceptance"]}　'
+                     f'验证结果 {(t.get("verification") or {}).get("verdict", "尚未验证")}。')
         info.append(
-            f"{t['code']} {t['title']}，{t['skill']}，{t['status']}，{t['progress']}%，{t['priority']}优先级。负责人 {t['owner'] or '待分派'}，协作方 {t['partners'] or '未填'}，截止 {t['due'] or '待定'}。进展 {t['note'] or '未填'}。下一步 {t['next'] or '待确认'}。"
+            f"{trace}{t['code']} {t['title']}，{t['skill']}，{t['status']}，{t['progress']}%，{t['priority']}优先级。负责人 {t['owner'] or '待分派'}，协作方 {t['partners'] or '未填'}，截止 {t['due'] or '待定'}。进展 {t['note'] or '未填'}。下一步 {t['next'] or '待确认'}。"
         )
     return info

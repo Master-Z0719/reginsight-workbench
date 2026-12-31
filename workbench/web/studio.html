@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="/policies.css" />
     <link rel="stylesheet" href="/matrix.css" />
     <link rel="stylesheet" href="/matching.css" />
+    <link rel="stylesheet" href="/trends.css" />
     <script src="/motion.js" defer></script>
     <script src="/reading.js" defer></script>
     <script src="/library.js" defer></script>
@@ -22,8 +23,13 @@
     <script src="/checks.js" defer></script>
     <script src="/source-view.js" defer></script>
     <script src="/policies.js" defer></script>
+    <script src="/policy-intake.js" defer></script>
     <script src="/matrix.js" defer></script>
     <script src="/matching.js" defer></script>
+    <script src="/trends.js" defer></script>
+    <link rel="stylesheet" href="/workspace.css" />
+    <script src="/assistant-ui.js" defer></script>
+    <script src="/task-flow.js" defer></script>
     <script src="/studio.js" defer></script>
   </head>
   <body>
@@ -31,10 +37,13 @@
       <aside id="rail" aria-label="工作区导航"></aside>
       <div class="surface">
         <header id="mast"></header>
-        <main id="main"><div class="loading">正在打开私有云工作区…</div></main>
+        <main id="main"><div class="loading">正在打开本机工作区…</div></main>
       </div>
     </div>
     <div id="screen" hidden></div>
+    <button type="button" id="qa-float" data-do="qa-open" aria-label="打开 AI 助手" aria-controls="qa-drawer" aria-expanded="false" aria-keyshortcuts="Alt+/" hidden>AI 助手</button>
+    <div id="qa-cover" data-do="qa-close" hidden></div>
+    <aside id="qa-drawer" aria-label="AI 助手" hidden></aside>
     <aside id="ri-sheet" aria-labelledby="ri-sheet-title" hidden></aside>
     <dialog aria-labelledby="dlg-heading" id="dlg"></dialog>
     <input type="file" id="rd-picker" multiple accept=".txt,.docx,.pdf,.md" hidden />

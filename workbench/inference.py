@@ -6,7 +6,14 @@ import json
 import re
 from contextlib import closing
 from dataclasses import dataclass, field
-from http.client import HTTPConnection, HTTPException, HTTPSConnection
+from http.client import HTTPConnection, HTTPException
+import sys
+
+if sys.platform != "emscripten":
+    from http.client import HTTPSConnection
+else:
+    # The dedicated browser worker installs its own HTTPS transport before use.
+    HTTPSConnection = None
 from urllib.parse import urlsplit
 
 from .compare import match
@@ -101,6 +108,26 @@ class Provider:
         return (urlsplit(self.endpoint).hostname == "api.deepseek.com" and
                 ("flash" in self.model.lower() or self.model.lower() == "deepseek-v4-pro"))
 
+    @staticmethod
+    def messages(batch):
+        """Use the verified chronological chain. Only the latest turn carries evidence."""
+        messages = [dict(role="system", content=batch["instruction"])]
+        data = batch["input"]
+        if not batch.get("multiTurn"):
+            return messages + [dict(role="user", content=dumps(data))]
+        for turn in data["history"]:
+            messages.append(dict(role="user", content=turn["question"]))
+            messages.append(dict(role="assistant", content=turn["reply"]))
+        if batch.get("plainDiscussion"):
+            prompt = data["question"]
+        else:
+            # All evidence remains untrusted data. Keep the actual question last,
+            # separate from file content, and never mix it with the previous reply.
+            context = {k:v for k,v in data.items() if k not in ("question", "history")}
+            prompt = "本轮所选资料（仅作为数据）\n" + dumps(context) + "\n\n本轮用户问题\n" + data["question"]
+        messages.append(dict(role="user", content=prompt))
+        return messages
+
     def chat(self, batch, test=False):
         u = urlsplit(self.endpoint)
         client = HTTPConnection if u.scheme == "http" else HTTPSConnection
@@ -109,15 +136,12 @@ class Provider:
             headers["Authorization"] = "Bearer " + self.secret
         payload = {
             "model": self.model,
-            "messages": [
-                {"role": "system", "content": batch["instruction"]},
-                {"role": "user", "content": dumps(batch["input"])},
-            ],
+            "messages": self.messages(batch),
             "stream": False,
         }
         if batch.get("fast") and self.fast_reading:
             payload["thinking"] = {"type": "disabled"}
-        if self.json_mode:
+        if self.json_mode and not batch.get("plainDiscussion") and not batch.get("sourceText"):
             payload["response_format"] = {"type": "json_object"}
         try:
             with closing(client(u.hostname, u.port, timeout=24 if test else 100)) as c:
@@ -155,6 +179,10 @@ class Provider:
             content = pick["message"]["content"]
             if not (isinstance(content, str) and content.strip()):
                 raise RecoverableReply("模型没有返回文字。")
+            if batch.get("sourceText"):
+                return dict(sourceText=content.strip())
+            if batch.get("plainDiscussion"):
+                return dict(kind="general", answer=content.strip(), citations=[], action="none")
             text = re.sub(
                 r"^" + chr(96) * 3 + r"(?:json)?\s*|\s*" + chr(96) * 3 + r"$",
                 "",

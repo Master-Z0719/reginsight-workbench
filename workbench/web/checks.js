@@ -116,7 +116,7 @@ function qcItem(row, at, rows) {
   if (v) {
     details = `<p class="ri-caption">${g.items.length ? "已提取 " + g.items.length + " 项要求，请核实高亮内容是否已经包含在其中。" : "当前没有提取要求，请核实高亮内容是否需要单列。"}</p>
   ${g.items.length ? `<ul>${g.items.map((t) => `<li>${riLink("rd-clause", t.task, t.id)}</li>`).join("")}</ul>` : ""}
-  <details class="ri-more"><summary>添加核对说明（选填）</summary><div class="ri-form">${field("qc-person", "核对人", qcReviewer, "工作区用户", 70)}${field("qc-note", "说明", "", "例如，已包含在第三条中", 600)}</div></details>`;
+  <details class="ri-more"><summary>添加核对说明（选填）</summary><div class="ri-form">${field("qc-person", "核对人", qcReviewer, "本机用户", 70)}${field("qc-note", "说明", "", "例如，已包含在第三条中", 600)}</div></details>`;
     controls = `<div class="ri-actions">${button("qc-add", "补入解读草稿", "", "primary")}${button("qc-omit", "无需提取", "", "light")}${riLink("qc-later", "稍后核对")}<span class="ri-caption">处理后自动进入下一项</span></div>`;
   } else if (t) {
     const ev = readingInfo.proofs[m.evidence || m.choices?.[0]];
@@ -151,7 +151,7 @@ function qcLog() {
     ...details.edits.map((r) => ({
       at: r.at,
       label: "校正目录信息",
-      by: "工作区用户",
+      by: "本机用户",
       note: Object.keys(r.changes)
         .map(
           (k) =>

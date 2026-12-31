@@ -5,11 +5,12 @@ import re
 from collections import defaultdict
 
 from .chapters import structure
+from .anchors import reference_map
 from .inference import SYSTEM, RecoverableReply, batches
 from .util import UserError, check, clean, compact
 
 
-LAYOUT = "priorities-v2"
+LAYOUT = "priorities-v3"
 _WINDOW = 72
 _PROMPT = SYSTEM + """
 请为一位需要快速读懂这份外规的银行业务经理编排解读目录。输入是同一文件的工作笔记。
@@ -31,6 +32,9 @@ ids 只能引用 units 的 id，不可用条号，不可编造编号。返回 JS
 def document_sections(case):
     chapters, by_sid = structure(case)
     if chapters:
+        refs, annex = reference_map(case)
+        for sid in annex:
+            by_sid[sid] = by_sid.get(refs.get(sid), "")
         positions = {p["sid"]: i for i, p in enumerate(case["reg"]["parts"])}
         first = positions[chapters[0]["sid"]]
         extras = [g["sid"] for g in case["coverage"] if g["items"] and not by_sid.get(g["sid"])]
@@ -49,8 +53,8 @@ def _limits(units, chapter):
     if not chapter:
         return (2 if len(units) > 3 else 1, min(5 if n > 80 else 3, len(units)))
     if n <= 12:
-        return 1, min(2, len(units))
-    return (2 if len(units) >= 5 else 1, min(3, len(units)))
+        return 1, min(3, len(units))
+    return (2 if len(units) >= 5 else 1, min(6, len(units)))
 
 
 def _unit(i, chapter, title, items):
@@ -120,7 +124,7 @@ def consolidate(case, groups, origins, request, *, finished=None, save=None):
             payload["usedTitles"] = sorted(used)
         amount = ("只返回一个重点，用一个标题概括本章全部事项，所有编号写入这一个对象的 ids。"
                   if hi == 1 else f"必须合并为 {lo} 至 {hi} 个重点。每个重点合并一组相关事项。")
-        instruction = (_PROMPT + "\n" + amount + "短章优先讲一个问题，有两个独立监管目的才分开。"
+        instruction = (_PROMPT + "\n" + amount + "同一业务目的可以归纳，不同义务、不同适用对象或不同处理环节不能仅因同章就合并。明确指向正文条文的附件应与所指业务一起说明。"
                        + "允许的编号为 " + ",".join(units) + "，请检查每个编号出现且只出现一次。")
         note = ""
         for attempt in range(3):

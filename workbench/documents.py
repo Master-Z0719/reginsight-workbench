@@ -198,18 +198,26 @@ def parse(payload):
     ), data
 
 
-def make_document(payload):
+def policy_version(doc, fallback="导入版本"):
+    """没有明示版本时，用内部标识区分原件，不将标识作为制度版本对外展示。"""
+    value = doc.get("version", "")
+    return fallback if re.fullmatch(r"导入-[0-9a-f]{8,}", value, re.I) else value
+
+
+def make_document(payload, *, optional_policy=False):
     doc, data = parse(payload)
     check(doc["digest"] == payload.get("digest"), "文件内容已改变，请重新预览。")
-    status = payload.get("status")
+    status = payload.get("status") or ("待核实" if optional_policy else "")
     check(status in KINDS, "请选择资料状态。")
     effective = day(payload.get("effective"), True)
     end = day(payload.get("until"), True)
     check(not effective or not end or end > effective, "失效日需晚于生效日。")
+    title = clean(payload.get("title", ""), "资料名称", 160, optional_policy)
+    version = clean(payload.get("version", ""), "版本", 50, optional_policy)
     doc.update(
         id=uid("D"),
-        title=clean(payload.get("title"), "资料名称", 160),
-        version=clean(payload.get("version"), "版本", 50),
+        title=title or "未命名制度 · " + doc["digest"][:8],
+        version=version or "导入-" + doc["digest"][:12],
         status=status,
         created=now(),
         effective=effective,

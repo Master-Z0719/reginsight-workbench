@@ -117,7 +117,7 @@ def view(doc, case):
     if saved is None:
         return None
     data = {**enrich(saved, case), "estimate": estimate(case),
-            "compact": saved.get("layout") in (LAYOUT, "priorities-v1", "chapters-v1"), "chapters": []}
+            "compact": saved.get("layout") in (LAYOUT, "priorities-v2", "priorities-v1", "chapters-v1"), "chapters": []}
     if not data["partial"] and doc.get("themeDraft"):
         newer = _partial_view(doc, case)
         if newer.get("layout") == LAYOUT and newer["total"]:
@@ -140,7 +140,7 @@ def view(doc, case):
 
 def exported(doc, case, *, comparisons=None, matrix=None):
     from .portable import line
-    from .portfolio import TEXT_LABELS
+    from .portfolio import TEXT_LABELS, _display_state, review_view
     data = view(doc, case)
     if not data or not data["groups"]:
         return ""
@@ -151,7 +151,7 @@ def exported(doc, case, *, comparisons=None, matrix=None):
     index = {t["id"]: parts[g["sid"]] for g in case["coverage"] for t in g["items"]}
     rows = data["groups"]
     labels = [escape((g.get("code") or f"R-{n:03d}") + "　" + g["title"]) for n, g in enumerate(rows, 1)]
-    out = [f'<h2 id="catalog">条款目录 · {len(rows)} 条</h2><small>{escape(origin)}。风险为未落实要求时的潜在影响，供参考。完整条件与时限以原文为准。</small>',
+    out = [f'<h2 id="catalog">条款目录 · {len(rows)} 条</h2><small>{escape(origin)}。条款固有风险为未落实要求时的潜在影响，供参考。完整条件与时限以原文为准。</small>',
            '<nav class="catalog jump" aria-label="条款目录">']
     chapter = None
     for i, g in enumerate(rows):
@@ -168,7 +168,7 @@ def exported(doc, case, *, comparisons=None, matrix=None):
         level = g["level"] + "风险" if g["level"] != "待评估" else "风险待评估"
         section = f'<small>{escape(g["chapter"])}</small>' if g.get("chapter") else ""
         out.append(f'<section id="theme-{i}"><a class="back" href="#catalog">返回条款目录 ↑</a>{section}<h2>{labels[i]}</h2>'
-                   f'<p>{escape(" · ".join(g["tags"]))}　{escape(level)}</p>')
+                   f'<p>{escape(" · ".join(g["tags"]))}　条款固有风险 · {escape(level)}</p>')
         if g.get("takeaway"):
             out.append(f'<blockquote><strong>监管意图　</strong>{escape(g["takeaway"])}</blockquote>')
         refs = "、".join(dict.fromkeys(label.removesuffix(" 分段") for _, label in paths))
@@ -177,24 +177,34 @@ def exported(doc, case, *, comparisons=None, matrix=None):
             out.extend(line(label, value) for label, value in fields if value)
             out.append("</dl></div>")
         if matrix:
-            row = matrix["rows"][i]
-            text_only = matrix.get("textOnly")
-            label = "制度文本对照" if text_only else "制度对照"
-            status = TEXT_LABELS.get(row.get("textStatus"), "依据不足") if text_only else row["status"]
-            out.append(f'<details><summary>{label}　' + escape(row["id"] + " · " + status) + '</summary><dl>')
-            if text_only:
-                out.append(line("现行制度覆盖", "待补证"))
-                out.append(line("文本差异风险", row.get("textLevel") or "待评估"))
-            if row.get("current"):
-                out.append(line("内规文本" if text_only else "制度现状", row["current"]))
-            policies = {p["id"]: p for p in matrix["policies"]}
-            for e in row["evidence"]:
-                policy = policies[e["policy"]]
-                out.append(line("内规依据", f'《{policy["title"]}》 {policy["version"]} · {e["loc"]}　{e["quote"]}'))
-            for label, key in (("差异说明", "gap"), ("判断依据", "reason"), ("修订建议" if text_only else "整改建议", "advice")):
-                if row.get(key):
-                    out.append(line(label, row[key]))
-            out.append("</dl></details>")
+            related = [r for r in matrix["rows"] if r.get("catalogCode", r.get("code")) == g["code"]]
+            for row in related:
+                row = review_view(matrix,row)
+                text_only = matrix.get("textOnly")
+                label = "制度文本对照" if text_only else "制度对照"
+                state = _display_state(row,text=text_only)
+                status = TEXT_LABELS.get(state,state) if text_only else state
+                out.append(f'<details><summary>{label}　' + escape(row["id"] + " · " + status) + '</summary><dl>')
+                if text_only:
+                    out.append(line("现行制度覆盖", "待补证"))
+                    out.append(line("文本差异风险", row.get("textLevel") or "待评估"))
+                elif row.get("level") in ("高", "中", "低"):
+                    out.append(line("差异风险", row["level"]))
+                    if risk := row.get("risk"):
+                        out.append(line("处罚依据", risk["state"] + " · " + risk["trendReason"]))
+                if row.get("catalogCode"):
+                    out.append(line("核对项", row["title"]))
+                    out.append(line("外规原文", row["requirement"]))
+                if row.get("current"):
+                    out.append(line("内规文本" if text_only else "制度现状", row["current"]))
+                policies = {p["id"]: p for p in matrix["policies"]}
+                for e in row["evidence"]:
+                    policy = policies[e["policy"]]
+                    out.append(line("内规依据", f'《{policy["title"]}》 {policy["version"]} · {e["loc"]}　{e["quote"]}'))
+                for label, key in (("差异说明", "gap"), ("判断依据", "reason"), ("修订建议" if text_only else "整改建议", "advice")):
+                    if row.get(key):
+                        out.append(line(label, row[key]))
+                out.append("</dl></details>")
         elif comparisons:
             matched = [comparisons.get(key, ("未对标", "")) for key in g["ids"]]
             statuses = "、".join(dict.fromkeys(status for status, _ in matched))

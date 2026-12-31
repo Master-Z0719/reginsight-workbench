@@ -19,3 +19,4 @@ data/
 *.source
 *.sqlite*
 *.db
+/模拟资料库/

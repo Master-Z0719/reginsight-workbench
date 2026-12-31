@@ -63,7 +63,7 @@ def article(title, lead, sections):
 
 
 def report_sections(kind, p, c, ev):
-    taskrows = p["work"]
+    taskrows = [t for t in p["work"] if not t.get("taskReview")]
     matches = c["matches"] if c else []
     lookup = {t["id"]: t for t in requirements(c)} if c else {}
     rules = (
@@ -118,7 +118,13 @@ def report_sections(kind, p, c, ev):
                     ],
                 )
             )
-        if not taskrows:
+        for t in p["work"]:
+            info = t.get("taskReview")
+            if info:
+                items.append((t["code"]+"　"+t["title"],[
+                    ("分组",info.get("label") or ("历史待办" if info["kind"]=="history" else "待核对")),
+                    ("说明",info["message"]),("核对依据",(t.get("resolution") or {}).get("reason","待确认"))]))
+        if not p["work"]:
             items.append(("项目分工", [("当前情况", "尚无任务分工，请补充具体工作与责任人。")]))
     elif kind == "brief":
         stats = p["metrics"]

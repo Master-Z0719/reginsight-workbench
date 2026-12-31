@@ -64,6 +64,15 @@
 .th-quotes {padding-bottom:10px}
 .th-quotes .ri-between {border-top:1px solid #dde6e1;padding-top:7px;color:var(--faint)}
 .th-quotes blockquote {padding:5px 0 13px;font-size:16px;line-height:1.8;border:0;background:transparent}
+.th-quotes .th-hit {margin:5px 0 10px; padding:10px 13px; border-radius:5px; border-left:3px solid #b47617; background:#fff6dc; scroll-margin-block:55px}
+.th-quotes .th-hit blockquote {padding-bottom:2px; color:#3b311c}
+.th-quotes .th-hit .ri-between {padding-top:3px; border:0; color:#605342}
+.th-trace {display:flex; align-items:center; flex-wrap:wrap; gap:4px 14px; font-size:13px; line-height:1.55}
+.th-trace strong {color:#794a06; margin-right:auto; overflow-wrap:anywhere}
+.th-trace .textlink {gap:4px; padding:3px 0; text-decoration:underline; text-underline-offset:3px}
+.th-unlocated {display:block; margin:5px 0 9px; color:#744b0c}
+.th-aside .th-checks a[aria-current=location] {background:#edf6f2; box-shadow:inset 3px 0 0 var(--main); padding-left:11px}
+.th-aside .th-checks a[aria-current=location] small {color:var(--main); font-weight:550}
 .th-dim {padding:17px 19px 18px; border:1px solid #e0e8e3; border-radius:7px; overflow-wrap:anywhere}
 .th-dim-head {margin-bottom:12px;gap:10px}
 .th-dim-head h3 {display:flex;align-items:baseline;gap:9px;font-size:16px;line-height:1.5}

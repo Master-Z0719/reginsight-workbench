@@ -1,15 +1,21 @@
-# RegInsight 监管内化工作台
+# RegInsight 监管内化工作台 · 3.5.0
 
 **[直接打开 RegInsight 在线工作台](https://master-z0719.github.io/reginsight-workbench/)**
 
-使用新版 Edge 或 Chrome 打开即可体验，无需登录 GitHub 或下载软件。首次加载需下载约 8 MB。
+使用新版 Edge 或 Chrome 打开即可体验，无需登录 GitHub 或下载安装包。首次加载需下载约 8 MB。
+
+- 从 [监管内化任务](https://master-z0719.github.io/reginsight-workbench/#tasks) 进入，点击右上角的 **AI 助手** 或按 Alt + / 打开侧栏。可直接问“还有几个没完成的任务，最先办哪件？”，再追问“那第二件呢？”“它由谁负责？”。
+- 在任意板块试问“今天我上传了什么资料”。内置示例单独统计。继续问“那内置示例有哪些？”“其中哪些是外规？”“它的第一条原文是什么？”，可以回到引用位置核对。这些查询不需要模型密钥。
+- [监管处罚](https://master-z0719.github.io/reginsight-workbench/#penalty) 提供 172 宗虚构案件的 258 条模拟处罚明细。自有附件单独查看。
 
 - 在 **[外规中心](https://master-z0719.github.io/reginsight-workbench/#external)** 打开虚构的云岛回执指引，查看四项监管重点和五维解读。进入 **[差异分析](https://master-z0719.github.io/reginsight-workbench/#gaps)** 打开示例批次，查看外规与内规的对照、差异和整改建议。示例为预先编写的虚构内容，浏览示例不调用模型。
-- 需要分析自己的文件时，在「模型设置」填写自己的 DeepSeek API Key。浏览器直接连接 DeepSeek，模型调用可能计费。请只使用获准发送的脱敏材料。
-- 在线体验版在当前标签页运行。**刷新或关闭页面后，临时资料和密钥会清空**，请及时导出结果。较长的分析任务会顺序执行，请保持网页打开。
-- Windows 版和 Codespaces 版首次启动均为空白工作区。若需在电脑上长期保留工作记录，请使用下方 Windows 版。
+- 需要自由讨论、写作或分析文件时，在「模型设置」填写自己的 DeepSeek API Key。浏览器直接连接 DeepSeek，模型调用可能计费。请只使用获准发送的脱敏材料。
+- 在线体验版在当前标签页运行，不会读取其他设备或桌面工作台的资料和模型设置。**刷新或关闭页面后，临时资料和密钥会清空**，请及时导出结果。较长的分析任务会顺序执行，请保持网页打开。
+- 证明截图留在浏览器内。若浏览器不支持文字识别，可对照原图粘贴或输入文字，确认后再验证。
 
-## Windows 免安装版
+[网页版构建与验证说明](pages/README.md) · 在线版和 Codespaces 源码均为 3.5.0。
+
+## Windows 免安装版（历史版本 2.8.6）
 
 **[下载 RegInsight 2.8.6 · Windows x64 压缩包](https://github.com/Master-Z0719/reginsight-workbench/raw/refs/heads/main/RegInsight-2.8.6-Windows-x64.zip)**
 

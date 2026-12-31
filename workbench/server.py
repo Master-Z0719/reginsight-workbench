@@ -19,6 +19,9 @@ from .util import UserError, check, dumps
 
 WEB = Path(__file__).parent / "web"
 MIMES = {
+    "assistant-ui.js": "text/javascript; charset=utf-8",
+    "task-flow.js": "text/javascript; charset=utf-8",
+    "workspace.css": "text/css; charset=utf-8",
     "themes.js": "text/javascript; charset=utf-8",
     "themes.css": "text/css; charset=utf-8",
     "library.js": "text/javascript; charset=utf-8",
@@ -31,10 +34,13 @@ MIMES = {
     "reading.css": "text/css; charset=utf-8",
     "policies.css": "text/css; charset=utf-8",
     "policies.js": "text/javascript; charset=utf-8",
+    "policy-intake.js": "text/javascript; charset=utf-8",
     "matrix.css": "text/css; charset=utf-8",
     "matrix.js": "text/javascript; charset=utf-8",
     "matching.css": "text/css; charset=utf-8",
     "matching.js": "text/javascript; charset=utf-8",
+    "trends.js": "text/javascript; charset=utf-8",
+    "trends.css": "text/css; charset=utf-8",
     "studio.js": "text/javascript; charset=utf-8",
     "studio.css": "text/css; charset=utf-8",
     "mark.svg": "image/svg+xml",
