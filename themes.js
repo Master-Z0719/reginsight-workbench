@@ -1,10 +1,12 @@
 "use strict";
 // 一条 AI 归纳对应一个目录编号。原文定位和制度对照仍按内部要求 ID 查询。
 let thSelected = "", thQuery = "", thLevel = "", thList = [], thVisible = [], thConsent = null;
+let thLocated = "";
 function thReset() {
   thSelected = thQuery = thLevel = "";
   thList = thVisible = [];
   thConsent = null;
+  thLocated = "";
 }
 function thFollow(id) {
   const group = readingInfo.themes?.groups.find(g => g.ids.includes(id));
@@ -16,9 +18,9 @@ function thFollow(id) {
 const thActive = () => thVisible.find(g => g.id === thSelected);
 const thCode = (g,index) => g.code || "R-"+String(index+1).padStart(3,"0");
 const thChoice = g => [g.id, g.code+"　"+g.title+" · "+thRank(g)];
-const thRank = g => g.level === "待评估" ? "风险待评估" : g.level + "风险";
+const thRank = g => g.level === "待评估" ? "固有风险待评估" : "固有"+g.level + "风险";
 const thHue = g => ({高:"high",中:"medium",低:"low"})[g.level] || "unknown";
-const thBadge = g => `<span class="th-risk ${thHue(g)}">${esc(thRank(g))}</span>`;
+const thBadge = (g,compact=false) => `<span class="th-risk ${thHue(g)}">${esc(compact ? thRank(g).replace(/^固有/,"") : "条款固有风险 · "+thRank(g).replace(/^固有/,""))}</span>`;
 function thCount(data) {
   const n = data.groups.length;
   return data.partial && data.total > n ? n + " / " + Number(data.total) : n;
@@ -67,7 +69,7 @@ function thShell() {
       <div class="ri-directory-controls">
         <div class="ri-between"><h3>${heading}</h3><small id="th-total"></small></div>
         <label class="ri-search">${icon("search",16)}<input type="search" aria-label="${search}" id="th-search" placeholder="${search}" value="${esc(thQuery)}"></label>
-        <select id="th-level" aria-label="按条款风险等级筛选">${options([["","全部风险等级"],...["高","中","低","待评估"].filter(k=>data.groups.some(g=>g.level===k)).map(k=>[k, thRank({level:k})])],thLevel)}</select>
+        <select id="th-level" aria-label="按条款风险等级筛选">${options([["","全部条款固有风险"],...["高","中","低","待评估"].filter(k=>data.groups.some(g=>g.level===k)).map(k=>[k, thRank({level:k})])],thLevel)}</select>
       </div>
       <div id="th-list" role="${chapters ? "group" : "listbox"}" aria-label="${heading}"></div>
       <select id="th-switch" aria-label="选择条款"></select>
@@ -86,6 +88,15 @@ function thSnapshot() {
     expansion:new Map(Array.from($("th-list").querySelectorAll("details.th-chapter"),el=>[el.dataset.chapter,el.open])),
     caret:document.activeElement === input ? [input.selectionStart,input.selectionEnd] : null};
 }
+function thTrace() {
+  const [area,route,doc,code,id] = (globalThis.location?.hash || "").split("/");
+  if (area!=="#external" || route!=="read" || doc!==readingTarget || !code) return {};
+  const batch = id && pmLookup(id);
+  if (id && (!batch || batch.outdated || batch.external!==doc || batch.record!==readingInfo.record)) return {};
+  const parent=batch && Object.keys(batch.catalogResults||{}).find(key=>batch.catalogResults[key].some(s=>s.code===code));
+  const row=parent && batch.catalogResults[parent].find(s=>s.code===code);
+  return {code:parent||code,batch,row};
+}
 function thMount(previous) {
   if (!readingInfo.themes.groups.length && !readingInfo.themes.chapters?.length) {
     thSelected = thQuery = thLevel = "";
@@ -102,6 +113,18 @@ function thMount(previous) {
       ...items.flatMap(t=>[t.quote,t.task,t.target,t.condition,t.deadline])];
     return {...g,code,id:g.ids[0],items,refs,keywords:keywords.map(riClauseKey)};
   });
+  const trace=thTrace(), path=globalThis.location?.hash || "";
+  const target=trace.code && thList.find(g=>g.code===trace.code);
+  const locate=target && thLocated!==path;
+  if (locate) {
+    thSelected=target.id;
+    thQuery=thLevel="";
+    $("th-search").value="";
+    $("th-level").value="";
+    previous=null;
+    thLocated=path;
+    readingItem=target.items.find(t=>trace.row?.factIds?.includes(t.id))?.id||target.id;
+  }
   if (!thSelected) {
     try { thSelected = localStorage.getItem(riMemory()+".topic") || ""; } catch {}
   }
@@ -126,12 +149,21 @@ function thMount(previous) {
     field.setSelectionRange(...previous.caret);
   }
   if (previous?.open && previous.id === thActive()?.id && $("th-sources")) $("th-sources").open = true;
+  if (locate && trace.row) {
+    const hit=$("th-article").querySelector(".th-hit, .th-trace") || $("th-sources");
+    if (hit) requestAnimationFrame(()=>{
+      if (!hit.isConnected || location.hash!==path || thSelected!==target.id) return;
+      const control=hit.querySelector('button[data-do="rv-th-source"], summary');
+      control?.focus({preventScroll:true});
+      hit.scrollIntoView({block:"center",behavior:"instant"});
+    });
+  }
 }
 function thOption(g) {
   const meta=[g.code+" "+g.title,thRank(g),...(g.tags||[])].join(" · ");
   return `<button type="button" class="ri-item th-item" role="option" title="${esc(meta)}"
     aria-selected="${g.id===thSelected}" tabindex="${g.id===thSelected?0:-1}" ${attr("rv-th-show",g.id)}>
-    <span class="th-code">${esc(g.code)}</span> <span class="th-name">${esc(g.title)}</span>${thBadge(g)}
+    <span class="th-code">${esc(g.code)}</span> <span class="th-name">${esc(g.title)}</span>${thBadge(g,true)}
   </button>`;
 }
 // 目录顺序和归属来自同一份文件的原文章节及 AI 分配。只筛选显示，不改变任何要求的归属。
@@ -303,10 +335,12 @@ function thDetails(g) {
 }
 function thArticle(g) {
   const i=thVisible.indexOf(g);
+  const trace=thTrace(), row=trace.code===g.code && trace.row;
+  const factIds=new Set(row?.factIds||[]);
   const quotes=new Map();
   for(const t of g.items) {
     const k=t.sid+"|"+t.quote;
-    if(!quotes.has(k)) quotes.set(k,t);
+    if(!quotes.has(k)||factIds.has(t.id)) quotes.set(k,t);
   }
   const labels = g.refs.length>4 ? g.refs.slice(0,3).join("、")+" 等 "+g.refs.length+" 处" : g.refs.join("、");
   const standards=(g.standards||[]).map(s=>`<small>${esc(s.label)} · 前款标准</small><blockquote>${esc(s.text)}</blockquote>`).join("");
@@ -316,14 +350,21 @@ function thArticle(g) {
     if (!byArticle.has(label)) byArticle.set(label,[]);
     byArticle.get(label).push(t);
   }
-  const renderQuote=t=>`<div class="ri-between"><small>${esc(riLoc(t))}</small>${riLink("rv-th-source","定位原件",t.id)}</div>
-    <blockquote><button type="button" ${attr("rv-th-source",t.id)}>${esc(t.quote)}</button></blockquote>`;
+  const hit=t=>factIds.has(t.id);
+  const firstHit=[...quotes.values()].find(hit);
+  const back=row && typeof mxReturnToTask==="function"?mxReturnToTask(trace.batch,row):"";
+  const origin=row?`<div class="th-trace"><strong>${esc(row.code)} · 关联原文</strong>
+    <a class="textlink" href="${esc(pmRowHref(trace.batch.id,row.id))}">查看 ${esc(row.id)} ↗</a>${back}</div>`:"";
+  const renderQuote=t=>`<div class="th-quote${hit(t)?" th-hit":""}">${t===firstHit?origin:""}
+    <div class="ri-between"><small>${esc(riLoc(t))}</small>${riLink("rv-th-source","定位原件",t.id)}</div>
+    <blockquote><button type="button" ${attr("rv-th-source",t.id)}>${esc(t.quote)}</button></blockquote></div>`;
   const fold=quotes.size>6 && byArticle.size>1;
   const quoteRows=Array.from(byArticle,([label,items])=>fold
-    ? `<details class="th-quote-group"${thMatchesRef(label)?" open":""}><summary>${esc(label)}<b>${items.length} 处引文</b></summary>${items.map(renderQuote).join("")}</details>`
+    ? `<details class="th-quote-group"${items.some(hit)||thMatchesRef(label)?" open":""}><summary>${esc(label)}<b>${items.length} 处引文</b></summary>${items.map(renderQuote).join("")}</details>`
     : items.map(renderQuote).join("")).join("");
-  const cite=`<details id="th-sources"><summary><span>监管原文</span> ${esc(labels)}<b>${quotes.size+(g.standards?.length||0)} 处引文</b></summary>
-    <div class="th-quotes">${standards}${quoteRows}</div></details>`;
+  const fallback=row&&!firstHit?origin+'<small class="th-unlocated">仅定位到目录条款，未匹配到单独原句。请核对以下引文。</small>':"";
+  const cite=`<details id="th-sources"${row?" open":""}><summary><span>监管原文</span> ${esc(labels)}<b>${quotes.size+(g.standards?.length||0)} 处引文</b></summary>
+    <div class="th-quotes">${fallback}${standards}${quoteRows}</div></details>`;
 
   const chapter=g.chapter ? readingInfo.themes.chapters?.find(ch=>ch.title===g.chapter) : null;
   const code=g.code || thCode(g,Math.max(0,thList.indexOf(g)));
@@ -345,8 +386,10 @@ function thAside(g) {
   // 展示这个条款实际涉及的状态，不用单条结果推断整个条款已覆盖。
   const statuses = new Set();
   const evidence = new Map();
-  const batch = readingInfo.record && riLatestBatch(b =>
-    b.record === readingInfo.record && (b.codes?.[g.code] || b.textCodes?.[g.code]));
+  const trace = thTrace(), source = trace.batch;
+  const relatedBatch = b => b.record === readingInfo.record && (b.catalogResults?.[g.code]?.length || b.codes?.[g.code] || b.textCodes?.[g.code]);
+  const batch = readingInfo.record && (source && relatedBatch(source) ? source : riLatestBatch(relatedBatch));
+  const checks=batch?.catalogResults?.[g.code]||[];
   for (const t of g.items) {
     const m = riMatchMap.get(t.id);
     statuses.add(m?.status || "未对标");
@@ -357,12 +400,15 @@ function thAside(g) {
   }
   if(batch){
     statuses.clear();
-    if (batch.textOnly) {
+    if (checks.length) {
+      const names={"满足":"文本覆盖","部分满足":"部分覆盖","未满足":"条文冲突"};
+      for (const r of checks) statuses.add(batch.textOnly ? (names[r.status]||r.status) : r.status);
+    } else if (batch.textOnly) {
       const labels = {"满足":"文本覆盖", "部分满足":"部分覆盖", "未满足":"条文冲突", "未见相关条文":"未见相关条文"};
       statuses.add(labels[batch.textCodes?.[g.code]] || "依据不足");
     } else statuses.add(batch.codes[g.code]);
     evidence.clear();
-    for(const p of batch.policies) evidence.set(p.id,p.title);
+    for(const p of batch.policies) if(!batch.controlReview||checks.some(r=>r.policies?.includes(p.id))) evidence.set(p.id,p.title);
   }
   const related = Array.from(evidence,([id,title])=>riLink("material",title.replace(/^内规[-－_ ]/,""),id)).join("");
   const matched = Array.from(statuses).some(s=>s!=="未对标");
@@ -373,11 +419,11 @@ function thAside(g) {
    <div class="th-status">${Array.from(statuses,s=>riFlag(s)).join("")}</div>
    ${batch?.textOnly ? '<p class="ri-secondary">仅比较所选版本的条文。评估日的现行制度覆盖情况仍待补证。</p>' : ""}
    ${statuses.has("待补证")?'<p class="ri-secondary">现有依据不足，部分内容尚无法判断覆盖情况。</p>':""}
-   ${related ? `<div class="th-related"><small>${batch?"本批内规":"相关内规"} · ${evidence.size} 份</small>${related}</div>` : ""}
-   ${batch ? riLink("pm-view", batch.textOnly ? "查看文本对照 →" : "查看差异分析 →", batch.id)
+   ${related ? `<div class="th-related"><small>${batch?.controlReview?"引用内规":batch?"本批内规":"相关内规"} · ${evidence.size} 份</small>${related}</div>` : ""}
+   ${batch?.controlReview&&checks.length?`<div class="th-checks"><h3>${batch.textOnly?"文本核对":"分项核对"} · ${checks.length} 项</h3>${checks.map(r=>`<a href="${esc(pmRowHref(batch.id,r.id))}"${trace.row===r?' aria-current="location"':""}><b>${esc(r.title)}</b><small>${esc(r.id)} · ${esc(batch.textOnly?({"满足":"文本覆盖","部分满足":"部分覆盖","未满足":"条文冲突"}[r.status]||r.status):r.status)}${["高","中","低"].includes(r.level)?" · "+esc(r.level)+(batch.textOnly?"风险提示":"风险"):""} ↗</small></a>`).join("")}</div>`:batch ? `<a class="textlink" href="${esc(pmRowHref(batch.id,g.code))}">${batch.textOnly ? "查看文本对照 →" : "查看差异分析 →"}</a>`
       : readingInfo.record ? riLink("rd-compare",matched?"查看差异分析 →":"选择内规进行对照 →",readingInfo.record):""}
    ${refs ? `<div class="th-basis"><h3>原文位置</h3><div class="th-locations">${refs}</div></div>` : ""}
-   <div class="th-about"><h3>风险分级说明</h3><p>${g.level==="待评估"?"现有信息不足以评定风险等级。":"等级反映未落实本条款时的潜在影响。"}具体原因见监管意图中的风险关切。内规覆盖情况单独核对。</p></div>`;
+   <div class="th-about"><h3>条款固有风险</h3><p>${g.level==="待评估"?"现有信息不足以评定风险等级。":"等级反映未落实本条款时的潜在影响。"}差异风险还取决于内规实际缺口和可关联的近期处罚，两个等级可能不同。</p></div>`;
 }
 async function thAction(action,id) {
   switch(action){

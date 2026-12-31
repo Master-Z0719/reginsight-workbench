@@ -1,7 +1,13 @@
 // Each tab has its own interpreter, in memory only.
 (() => {
+  const views = new Map();
+  window.riViewState = {
+    setItem: (k,v)=>views.set(k,String(v)),
+    removeItem: k=>views.delete(k),
+    getItem: k=>views.get(k) ?? null
+  };
   const pending = new Map();
-  const worker = new Worker("./engine.js");
+  const worker = new Worker("./engine.js?v=cece864053e0");
   let next = 0, failure = "", resources;
   const json = (data, status) => new Response(JSON.stringify(data), {
     status, headers: { "Content-Type": "application/json; charset=utf-8" }
@@ -67,5 +73,17 @@
       worker.postMessage({id,method,body:opts.body});
     });
   };
+  window.riReadImage = async (file) => {
+    if (!("TextDetector" in window) || !window.createImageBitmap) return "";
+    const bitmap = await createImageBitmap(file);
+    try {
+      const lines = await new TextDetector().detect(bitmap);
+      return lines.map(line => line.rawValue).join("\n").trim();
+    } finally {
+      bitmap.close();
+    }
+  };
+  // Workers and private session state must not survive a back/forward navigation.
   window.addEventListener("pagehide",()=>worker.terminate(),{once:true});
+  window.addEventListener("pageshow",e=>{ if (e.persisted) location.reload(); });
 })();

@@ -6,40 +6,50 @@
     <meta name="workspace" content="browser-session" />
     <meta name="referrer" content="no-referrer" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https://api.deepseek.com; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; img-src 'self' data: blob:; font-src 'self' data: blob:; object-src 'none'">
+    <meta name="version" content="3.5.0">
     <title>RegInsight · 监管内化</title>
-    <link rel="icon" type="image/svg+xml" href="./mark.svg" />
-    <link rel="stylesheet" href="./studio.css" />
-    <link rel="stylesheet" href="./reading.css" />
-    <link rel="stylesheet" href="./theme.css">
-    <link rel="stylesheet" href="./themes.css" />
-    <link rel="stylesheet" href="./policies.css" />
-    <link rel="stylesheet" href="./matrix.css" />
-    <link rel="stylesheet" href="./matching.css" />
-    <link rel="stylesheet" href="./session.css" />
-    <script src="./session.js" defer></script>
-    <script src="./motion.js" defer></script>
-    <script src="./reading.js" defer></script>
-    <script src="./library.js" defer></script>
-    <script src="./reader.js" defer></script>
-    <script src="./themes.js" defer></script>
-    <script src="./checks.js" defer></script>
-    <script src="./source-view.js" defer></script>
-    <script src="./policies.js" defer></script>
-    <script src="./matrix.js" defer></script>
-    <script src="./matching.js" defer></script>
-    <script src="./studio.js" defer></script>
+    <link rel="icon" type="image/svg+xml" href="./mark.svg?v=1a94e6677a1a" />
+    <link rel="stylesheet" href="./studio.css?v=3c9179acce75" />
+    <link rel="stylesheet" href="./reading.css?v=2b35b9b82353" />
+    <link rel="stylesheet" href="./theme.css?v=4333fafd7bc0">
+    <link rel="stylesheet" href="./themes.css?v=753119833349" />
+    <link rel="stylesheet" href="./policies.css?v=703851d73ce7" />
+    <link rel="stylesheet" href="./matrix.css?v=a86eff0e9dc4" />
+    <link rel="stylesheet" href="./matching.css?v=375dd9b17817" />
+    <link rel="stylesheet" href="./trends.css?v=0397f9424d1c" />
+    <script src="./session.js?v=53a810eaea61" defer></script>
+    <script src="./motion.js?v=98fa01bdf534" defer></script>
+    <script src="./reading.js?v=2e64c9d7f248" defer></script>
+    <script src="./library.js?v=2f14f9f2d9a3" defer></script>
+    <script src="./reader.js?v=b0e3409c4c03" defer></script>
+    <script src="./themes.js?v=16b7525a3494" defer></script>
+    <script src="./checks.js?v=bd808a080cb7" defer></script>
+    <script src="./source-view.js?v=c6ae260349ce" defer></script>
+    <script src="./policies.js?v=2e7d81ed9a6d" defer></script>
+    <script src="./policy-intake.js?v=5d3cd331eeab" defer></script>
+    <script src="./matrix.js?v=afcc769d6154" defer></script>
+    <script src="./matching.js?v=2feda8190c6a" defer></script>
+    <script src="./trends.js?v=f82ac205c2de" defer></script>
+    <link rel="stylesheet" href="./workspace.css?v=21b96c23d4e9" />
+    <script src="./assistant-ui.js?v=bfe6f1111c0a" defer></script>
+    <script src="./task-flow.js?v=a6001e3999d6" defer></script>
+    <script src="./studio.js?v=2b50ac2cee02" defer></script>
+  <link rel="stylesheet" href="./session.css?v=5c1f34d35371" />
   </head>
   <body>
     <div class="shell">
       <aside id="rail" aria-label="工作区导航"></aside>
       <div class="surface">
         <header id="mast"></header>
-        <main id="main"><div class="ri-boot" role="status"><div class="ri-boot-mark"><img src="./mark.svg" width="46" height="46" alt="">RegInsight<span>.</span></div>
+        <main id="main"><div class="ri-boot" role="status"><div class="ri-boot-mark"><img src="./mark.svg?v=1a94e6677a1a" width="46" height="46" alt="">RegInsight<span>.</span></div>
     <h1>正在打开监管内化工作台</h1><p id="ri-boot-status">正在加载浏览器运行环境…</p><progress aria-label="加载进度" id="ri-load" max="100"></progress>
-    <p>首次打开需下载约 8 MB，后续可使用浏览器缓存。请保持此页面打开。</p></div></main>
+    <p>首次打开需下载约 8 MB。资料与模型设置只在当前标签页保留，刷新或关闭会清空。</p></div></main>
       </div>
     </div>
     <div id="screen" hidden></div>
+    <button type="button" id="qa-float" data-do="qa-open" aria-label="打开 AI 助手" aria-controls="qa-drawer" aria-expanded="false" aria-keyshortcuts="Alt+/" hidden>AI 助手</button>
+    <div id="qa-cover" data-do="qa-close" hidden></div>
+    <aside id="qa-drawer" aria-label="AI 助手" hidden></aside>
     <aside id="ri-sheet" aria-labelledby="ri-sheet-title" hidden></aside>
     <dialog aria-labelledby="dlg-heading" id="dlg"></dialog>
     <input type="file" id="rd-picker" multiple accept=".txt,.docx,.pdf,.md" hidden />

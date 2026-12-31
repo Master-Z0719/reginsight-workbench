@@ -45,7 +45,7 @@ const riMetaLabels = {
 };
 const riListTab = {
   "": ["全部", () => true],
-  proof: ["待补证", (d) => d.review?.proof > 0],
+  proof: ["需补证外规", (d) => libProofCount(d) > 0],
   busy: ["解读中", (d) => readBusy(d.reading)],
   idle: ["待解读", (d) => !d.reading],
   retry: ["解读异常", (d) => readRetry(d.reading)],
@@ -65,9 +65,11 @@ function riCurrentTab() {
       ([key]) =>
         !["retry", "soon"].includes(key) || docs.some(riListTab[key][1]) || key === readFilter.state,
     )
-    .map(([key, [name, pred]]) =>
-      riTab("rd-filter", name, docs.filter(pred).length, key, readFilter.state === key),
-    )
+    .map(([key, [name, pred]]) => {
+      const matches=docs.filter(pred);
+      const count=key==="proof" ? matches.length+" 份 · "+matches.reduce((sum,d)=>sum+libProofCount(d),0)+" 项" : matches.length;
+      return riTab("rd-filter", name, count, key, readFilter.state === key);
+    })
     .join("");
 }
 function libReset() {
@@ -78,7 +80,7 @@ function libReset() {
 }
 function libSave() {
   try {
-    sessionStorage.setItem(
+    window.riViewState.setItem(
       "ri.catalog." + state.area,
       JSON.stringify({
         filters: readFilter,
@@ -91,7 +93,7 @@ function libSave() {
 }
 function libRestore() {
   try {
-    const save = JSON.parse(sessionStorage.getItem("ri.catalog." + state.area));
+    const save = JSON.parse(window.riViewState.getItem("ri.catalog." + state.area));
     if (save && Object.hasOwn(riListTab, save.filters?.state)) {
       libExpanded.clear();
       readFilter = { ...readFilter, ...save.filters };
@@ -131,8 +133,8 @@ async function libFromPack(id = "") {
   }
   if (id && list.length === 1 && !list[0].imported) selected.add(id);
   modal(
-    "从示例文档库选择",
-    `<p class="ri-secondary">仅查看示例资料，效力待核。选择后导入整份正文及已收录的附件，原资料库保持不变。</p>
+    "从本机文档库选择",
+    `<p class="ri-secondary">仅查看本机样本，效力待核。选择后导入整份正文及已收录的附件，原资料库保持不变。</p>
  ${id ? "" : `<div class="ri-pack-filter"><input type="search" id="ri-pack-query" aria-label="搜索文档库" placeholder="按标题、文号、机构或业务搜索"><span id="ri-pack-count" class="ri-caption"></span></div>`}
  <div id="ri-pack-list" class="ri-pack-list"></div>
  <div class="rd-disclose">${readDisclosure()}</div>`,
@@ -197,7 +199,7 @@ async function libFromPack(id = "") {
 function libImport() {
   return `<div class="ri-import"><button type="button" class="btn primary" data-do="lib-menu" aria-controls="lib-menu" aria-expanded="false">${icon("plus", 17)}导入外规</button>
  <div id="lib-menu" class="ri-menu" hidden>${button("rd-import", "选择文件", "up", "light")}${button("rd-paste", "粘贴正文", "edit", "light")}
- <span id="ri-pack-menu">${state.packStamp ? button("lib-pack", "从示例文档库选择", "fileSearch", "light") : ""}</span>
+ <span id="ri-pack-menu">${state.packStamp ? button("lib-pack", "从本机文档库选择", "fileSearch", "light") : ""}</span>
  <p>支持 PDF、DOCX、TXT、MD。一次最多 12 份，合计 8 MB。</p><div id="rd-disclose">${readDisclosure()}</div></div></div>`;
 }
 function libSetMenu(on) {
@@ -321,18 +323,25 @@ function riLatestBatch(matches) {
   const all = typeof pmBatches === "function" ? pmBatches() :
     (typeof state !== "undefined" ? state.policies?.batches : null) || [];
   const candidates = all.filter(b => !b.outdated && matches(b));
-  return candidates.find(b => b.textOnly ? b.textCompared > 0 : b.total > b.pending) || candidates[0];
+  return candidates.find(b => b.textOnly ? b.textCompared > 0 : b.total > b.pending+(b.execution?.failed||0)) || candidates[0];
+}
+// 顶部筛选和清单按同一个展示批次计数。仅文本对照的占位状态不算正式待补证。
+function libProofCount(d) {
+  const batch=riLatestBatch(b=>b.external===d.id);
+  return Number(batch ? (batch.textOnly ? 0 : batch.pending) : d.review?.proof) || 0;
 }
 function libProof(d) {
   const batch = riLatestBatch(b => b.external === d.id);
   if (batch?.textOnly) {
     const label = batch.textCompared ? "文本差异 " + batch.textGaps + " 项" : "文本依据不足";
     return riLink("pm-view", label, batch.id) +
-      `<small>文本对照 ${batch.textCompared} / ${batch.total} 条 · 现行版本待补证</small>`;
+      `<small>文本对照 ${batch.textCompared} / ${batch.total} 条 · 现行版本待核实</small>`;
   }
-  if(batch) return riLink("pm-view", (batch.gaps ? batch.gaps+" 项差距　" : "") +
-    (batch.pending ? batch.pending+" 项待补证" : "查看匹配"),batch.id) +
-    `<small>已对照 ${batch.total} 条监管重点</small>`;
+  if(batch) return riLink("pm-view", batch.gaps ? batch.gaps+" 项差距" : "查看匹配", batch.id) +
+    (batch.pending ? riLink("pm-pending",batch.pending+" 项待补证",batch.id,"ri-warn") : "")+
+    (batch.execution?.failed ? `<small>${batch.execution.failed} 项复核未完成</small>` : "") +
+    `<small>已对照 ${batch.total} ${batch.controlReview?"个核对项":"条监管重点"}</small>`+
+    (batch.focusSummary?.mergedCount && batch.focusSummary.ordered ? `<small>合并后 ${batch.focusSummary.ordered.length} 个问题</small>` : "");
   const v = d.review;
   const related = libStudies(d);
   if (!v?.compared)
@@ -423,7 +432,7 @@ function libBatchBar() {
 function readHub() {
   if (readingTarget)
     return `<div class="ri-desk ri-reader" id="rd-detail"><div class="ri-loading" role="status">正在打开外规…</div></div>`;
-  return `<div class="ri-desk ri-library">${riHead("外规中心", "", `${button("analyse", "按业务找外规", "fileSearch", "light")}${libImport()}`)}
+  return `<div class="ri-desk ri-library">${riHead("外规中心", '<p class="sub">导入监管文件后，点击文件名查看条款解读、原文和制度对照结果。</p>', `${button("analyse", "按业务找外规", "fileSearch", "light")}${libImport()}`)}
  <div class="ri-bar"><div id="rd-facts" class="ri-tabs" aria-label="按状态筛选">${riCurrentTab()}</div><div class="ri-side-actions"><span id="lib-watch-slot"></span>${button("rv-ask", "问全部外规", "chat", "link ri-link", "all")}</div></div>
  <div class="ri-tools" id="rd-controls">${libTools()}</div>
  <div id="rd-upload" aria-live="polite"></div><div id="ri-batch" hidden></div><div id="rd-rows"></div></div>`;
@@ -461,10 +470,10 @@ function paintReading(filters = false) {
   const where = $("ri-pack-menu");
   if (where && !!where.childElementCount !== !!state.packStamp)
     where.innerHTML = state.packStamp
-      ? button("lib-pack", "从示例文档库选择", "fileSearch", "light")
+      ? button("lib-pack", "从本机文档库选择", "fileSearch", "light")
       : "";
   $("rd-upload").textContent = readUpload
-    ? `正在导入 ${readUpload} 份文件，请保持此页面打开。`
+    ? `正在导入 ${readUpload} 份文件，处理期间请保持页面打开。`
     : "";
   libBatchBar();
   libSave();
@@ -645,16 +654,16 @@ function libWatches() {
   const rows = state.subscriptions || [];
   modal(
     "外规订阅提醒",
-    `<p class="ri-secondary">监测当前工作区外规中心新导入或校正的文件。正式 RegWiki 尚未连接。两项都填时，文件须同时满足两个条件。</p>
+    `<p class="ri-secondary">监测外规中心新导入或校正的文件。正式 RegWiki 尚未连接。两项都填时，文件须同时满足两个条件。</p>
  <div class="ri-form">${field("sub-org", "发布机构", "", "机构名称关键词", 130)}${field("sub-topic", "业务关键词", "", "搜索标题或业务领域", 80)}</div>
- ${state.packStamp ? '<label class="ri-from-feed"><input type="checkbox" id="sub-pack">同时跟踪示例文档库样本，更新时提醒我选择导入</label>' : ""}
+ ${state.packStamp ? '<label class="ri-from-feed"><input type="checkbox" id="sub-pack">同时跟踪本机文档库样本，更新时提醒我选择导入</label>' : ""}
  ${state.packIssue ? `<p class="ri-warn">${esc(state.packIssue)}</p>` : ""}
  <div class="ri-block">${rows
    .map(
      (
        r,
      ) => `<div class="ri-watch"><div class="ri-between"><h3>${esc([r.issuer, r.topic].filter(Boolean).join(" · "))}</h3>${riLink("lib-unsubscribe", "取消订阅", r.id)}</div>
- ${r.includePack ? "<small>外规中心与示例文档库</small>" : ""}
+ ${r.includePack ? "<small>外规中心与本机文档库</small>" : ""}
  ${r.hits.map((id) => riLink("rd-open", fileBy(id)?.title || "查看外规", id)).join("")}
  ${(r.alerts || []).map((d) => riLink("lib-pack", "待导入 · " + d.title + " · " + d.version, d.key)).join("")}
  ${r.hits.length || r.alerts?.length ? riLink("lib-seen", "全部标为已读", r.id) : '<span class="ri-secondary">暂无未读更新</span>'}</div>`,

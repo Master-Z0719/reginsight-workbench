@@ -407,13 +407,13 @@ small.ri-warn {
   width: 9.5%;
 }
 .ri-table .ri-process-col {
-  width: 11%;
+  width: max(124px,11%);
 }
 .ri-table .ri-check-col {
   width: 16%;
 }
 .ri-table .ri-proof-col {
-  width: 12%;
+  width: max(170px,15%);
 }
 .ri-table .ri-operation-col {
   width: 10.5%;
@@ -1559,13 +1559,13 @@ dialog.ri-diff-modal {
     width: 88px;
   }
   .ri-table .ri-process-col {
-    width: 95px;
+    width: 122px;
   }
   .ri-table .ri-check-col {
-    width: 126px;
+    width: 162px;
   }
   .ri-table .ri-proof-col {
-    width: 109px;
+    width: 162px;
   }
   .ri-table .ri-operation-col {
     width: 94px;
@@ -1853,6 +1853,9 @@ dialog.ri-diff-modal {
   }
   .ri-table td[data-caption="人工复核"] {
     grid-column: 1/3;
+  }
+  .ri-table td[data-caption="制度对照"] {
+    grid-column: 1/-1;
   }
   .ri-tools select {
     width: 40%;

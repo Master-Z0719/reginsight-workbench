@@ -6,7 +6,8 @@ self.riPost = (url,key,body,timeoutMillis) => {
     throw Error("Invalid API endpoint");
   const req=new XMLHttpRequest();
   req.open("POST",url,false);
-  req.timeout=Math.min(120000,Math.max(1000,Number(timeoutMillis)||90000));
+  const budget = Math.max(1000, Number(timeoutMillis) || 90000);
+  req.timeout = budget >= 90000 ? 210000 : budget;
   req.setRequestHeader("Accept","application/json");
   req.setRequestHeader("Content-Type","application/json");
   req.setRequestHeader("Authorization","Bearer "+key);
@@ -30,7 +31,7 @@ async function init(){
     return new Response(bytes,{headers:{"Content-Type":"application/wasm"}});
   };
   importScripts("./runtime/pyodide.js");
-  const archive=fetch("./app.zip").then(r=>{if(!r.ok)throw Error("Missing archive");return r.arrayBuffer()});
+  const archive=fetch("./app.zip?v=21c05e4b068c").then(r=>{if(!r.ok)throw Error("Missing archive");return r.arrayBuffer()});
   const [py,raw]=await Promise.all([loadPyodide({indexURL:base}),archive]);
   self.fetch=nativeFetch;
   stage("正在启动文档解析和分析模块…",70);

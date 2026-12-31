@@ -22,21 +22,103 @@
 .pm-chat #chat-log:empty{display:none}
 .pm-design{display:grid;gap:15px}
 .pm-picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.pm-picks h4{margin:0 0 10px}
-.pm-options{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:10px}
-.pm-options label{display:flex;align-items:flex-start;gap:9px;font-size:14px;cursor:pointer;padding:12px;line-height:1.55;overflow-wrap:anywhere}
+.pm-picks h4{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;margin:0 0 6px}
+.pm-picks h4 .btn{font-size:13px;padding:3px 2px}
+.pm-options{max-height:clamp(164px,30dvh,300px);overflow:auto;border:1px solid var(--line);border-radius:7px}
+.pm-options label{display:flex;align-items:flex-start;gap:9px;font-size:14px;cursor:pointer;padding:9px 12px;line-height:1.45;overflow-wrap:anywhere}
 .pm-options label+label{border-top:1px solid var(--line)}
 .pm-options label:has(input:checked){background:#eff8f3}
 .pm-options label:hover{background:#f5f7f6}
 .pm-options input{width:16px;height:16px;margin-top:2px;flex:none;accent-color:var(--main)}
-.pm-options small{display:block;color:var(--faint);margin-top:3px}
+.pm-options small{display:block;color:var(--muted);margin-top:3px;font-size:12.5px}
+.pm-design .pm-preflight:not(:empty){margin:0;color:#244539}
+.pm-design > * {min-width:0}
+.pm-dialog .dfoot{padding-block:12px;flex-shrink:0}
+.pm-send-info {flex:1 1 294px;min-width:0;line-height:1.55;overflow-wrap:anywhere;font-size:13px}
+.pm-send-info b {display:block}
+.pm-send-info span {color:#89460b;font-weight:550}
+.pm-send-info .btn.link {padding:0 0 0 8px;font-size:13px;line-height:1.55;min-height:0;text-decoration:underline;text-underline-offset:3px}
+#pm-send {scroll-margin-top:10px;font-size:14px;line-height:1.6}
+#pm-send summary {color:var(--main);font-weight:600}
+#pm-send-list {margin-top:10px;overflow-wrap:anywhere}
+#pm-send-list ul {margin:4px 0 12px;padding-left:20px}
+#pm-send .note, #pm-send .warn {margin-top:8px}
+#pm-found:not(:empty) {margin-top:6px}
+#pm-found .preview {margin:10px 0}
+@media (min-width:700px) {
+  .pm-dialog .pm-picks {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:710px) {
+  .pm-dialog .dfoot {gap:7px;padding:10px 14px}
+  .pm-dialog .dfoot > .btn {padding:7px 9px;font-size:13px}
+  .pm-dialog .dfoot .pm-send-info {flex-basis:100%}
+  .pm-dialog .dfoot > [data-do="pm-restore"] {margin-right:auto}
+}
+@media (max-width:480px) {
+  .pm-dialog .dfoot > .btn {padding-inline:5px}
+  .pm-dialog .dfoot > .btn svg {display:none}
+  .pm-dialog .pm-options {max-height:none}
+}
 .pm-switch select,.pm-history select{max-width:100%;width:auto;min-width:0}
 .pm-switch{border-top:none;flex-wrap:wrap;padding:0 0 12px}
 .pm-switch select{flex:0 1 auto;text-overflow:ellipsis}
+#pm-refresh-note:not(:empty){margin:0 0 12px;color:#8d4a0a;font-size:14px}
+.pm-switch .btn{flex-shrink:0}
+.pm-switch select{max-width:min(100%,54rem)}
+.pm-prior-rule{font-size:14px;line-height:1.6;padding:9px 13px;color:#395f57;background:#edf5ef;border-left:3px solid #408a70;margin:0 0 12px}
 .pm-history .pm-text-only{background:#e8f1fa;color:#315985;margin-right:6px}
 .pm-previous{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;background:#eff5fa;color:#365771;border-radius:8px;padding:10px 14px;font-size:13px}
 .pm-previous span{flex:1 1 320px}
 #pm-progress{margin:15px 0}
 #pm-meter{width:100%}
 @media(max-width:920px){.pm-card{flex-wrap:wrap;gap:12px}.pm-card .pm-desc{flex:1 1 76%}.pm-totals{flex:1 1 50%}.pm-history{padding:15px}.pm-picks{grid-template-columns:1fr}.pm-options{max-height:210px}.pm-history .headrow{flex-wrap:wrap}}
+
+.pm-history .pm-card {padding:17px 0; position:relative; align-items:flex-start}
+.pm-history .pm-card > .tile-icon {background:transparent; color:var(--main); width:22px; height:26px}
+.pm-history .pm-card .recordtitle {line-height:1.55; font-size:15.5px}
+.pm-card .toolbar {align-self:center}
+.pm-card .meta {gap:4px; margin:4px 0; line-height:1.6}
+.pm-card .pm-meta {display:flex; flex-wrap:wrap; align-items:center; gap:1px 12px; font-variant-numeric:tabular-nums}
+.pm-card .pm-meta span {overflow-wrap:anywhere}
+.pm-history .pm-files {padding:0; background:none; border:0; border-radius:0; margin-top:6px}
+.pm-history .pm-files > summary {font-size:13px; font-weight:480; width:fit-content; color:var(--main); padding:3px 0}
+.pm-history .pm-files[open] > summary {margin-bottom:1px}
+.pm-card .pm-refs {display:grid; margin-top:4px; gap:3px}
+.pm-card .pm-refs button {text-align:left; padding:5px 8px; border-radius:4px; background:#f5f8f6}
+.pm-card .pm-totals {gap:5px; align-items:center}
+.pm-card .pm-coverage {margin-bottom:2px}
+.pm-card .mx-caption {margin-top:3px; line-height:1.65}
+.pm-card .btn.danger {border-color:transparent; background:transparent; padding-inline:6px}
+.pm-card .btn.danger:hover {border-color:#f5dcd7; background:#fff8f7}
+.pm-switch {gap:9px 14px; font-size:13px; color:var(--faint); padding:0 0 13px}
+.pm-switch .ri-choice {height:35px; font-size:13px}
+.pm-switch .btn.link {padding:4px 0}
+.pm-chat {max-width:none; margin:18px 0 0}
+.pm-chat #assistant.panel {gap:10px; padding:16px var(--box); box-shadow:none}
+.pm-chat #assistant .headrow h3 {font-size:15.5px}
+.pm-chat #assistant .hints {margin:0; gap:6px 17px; justify-content:flex-start; flex-direction:row}
+.pm-chat #assistant .hint {
+  background:none; border:0; border-radius:3px; color:var(--main); padding:3px 0;
+  font-size:13px; min-height:0; text-decoration:none; font-weight:450;
+}
+.pm-chat #assistant .hint:hover {background:none; text-decoration:underline; text-underline-offset:3px}
+.pm-chat #assistant .compose {border-radius:6px; background:#fcfdfc}
+.pm-chat #assistant .compose:focus-within {background:white}
+@media(max-width:1120px) {
+  .pm-card .pm-totals {max-width:316px}
+  .pm-history .pm-card {gap:11px}
+  .pm-card .toolbar {flex-direction:column; gap:5px}
+}
+@media(max-width:920px) {
+  .pm-card .pm-totals {max-width:none; flex-basis:100%}
+  .pm-card .toolbar {flex-direction:row; gap:8px}
+  .pm-card .pm-desc {flex:1 1 calc(100% - 42px)}
+  .pm-history .pm-card .tile-icon {display:none}
+}
+@media(max-width:610px) {
+  .pm-switch .ri-choice {flex-basis:100%; order:3}
+  .pm-switch {justify-content:space-between; gap:4px 10px}
+  .pm-history .ri-choice {width:100%}
+  .pm-history > .headrow {gap:9px}
+}
 

@@ -2042,3 +2042,234 @@ body.is-loading dialog .dfoot:before {
     transition: none !important;
   }
 }
+
+/* 监管内化任务 */
+.metrics.ti-stats {grid-template-columns: repeat(5, minmax(0, 1fr))}
+.ti-stats > div {display: grid; align-content: space-between}
+.ti-scope {display:flex;gap:8px;flex-wrap:wrap;margin:16px 0;align-items:center}
+.ti-muted {color:var(--muted,#55736a);font-size:13px;margin:6px 0 13px}
+.ti-filters {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) minmax(120px, 1fr) repeat(2,minmax(112px,.65fr)) auto;
+  gap: 10px;
+}
+.ti-filters select {font-size: 14px; min-width: 0; text-overflow: ellipsis}
+.ti-index {margin-top: 12px}
+.ti-line {
+  display: grid;
+  grid-template-columns: minmax(0,2.9fr) minmax(96px,.9fr) 1.15fr minmax(100px,1fr) minmax(116px,1.05fr) 18px;
+  align-items: center;
+  gap: 12px;
+  padding: 17px 14px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  border-top: 1px solid var(--line);
+}
+.ti-legend {background: var(--bg); color: var(--muted); font-size: 13px; font-weight: 600; padding-block: 12px}
+a.ti-line:hover {background: var(--series-tint)}
+a.ti-line > span {display:grid; justify-items:start; gap: 5px}
+.ti-line .ti-title b {font-size: 15px; color:var(--strong)}
+.ti-chain {font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--main)}
+.ti-chain .textlink {font-weight: inherit; font-size: inherit; text-decoration: underline; text-underline-offset: 3px}
+.ti-split {display: grid; grid-template-columns: clamp(245px, 24vw, 340px) minmax(0,1fr); gap: var(--box); align-items: start}
+.ti-list {
+  position: sticky;
+  top: calc(var(--series-bar) + 14px);
+  display: grid;
+  gap: 8px;
+  padding-right: 12px;
+  border-right: 1px solid var(--line);
+  max-height: calc(100dvh - var(--series-bar) - 34px);
+  overflow-y: auto;
+}
+.ti-list a {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.ti-list a:hover {border-color: #92b89e}
+.ti-list a[aria-current] {border-color: #97bc9f; background: var(--series-tint); box-shadow: inset 3px 0 var(--main)}
+#ti-detail {display: grid; gap: 14px; font-size: 14px; scroll-margin-top: 12px}
+.ti-meta {display: flex; gap: 6px 20px; align-items: center; flex-wrap: wrap; color: var(--muted)}
+.ti-meta b {color: var(--ink)}
+.ti-source, .ti-evidence {display: grid; gap: 9px; line-height: 1.8}
+.ti-source {background: var(--bg); padding: 14px 16px; border-left: 3px solid var(--main); border-radius: 4px 10px 10px 4px}
+.ti-source summary {color: var(--main); font-weight: 600}
+.ti-source details[open] summary {margin-bottom: 8px}
+.ti-facts {display: grid; grid-template-columns: 72px minmax(0,1fr); gap: 11px; line-height: 1.8; margin: 0}
+.ti-facts dt {font-weight: 600; color: var(--muted)}
+.ti-facts dd {margin: 0; white-space: pre-wrap}
+.ti-evidence {border-top: 1px solid var(--line); padding-top: 14px}
+.ti-evidence blockquote {margin: 0; background: var(--wash); padding: 10px 12px; border-radius: 8px; white-space: pre-wrap}
+.ti-evidence .btn {white-space: normal; text-align: left}
+@media (max-width: 920px) {
+  .ti-filters {grid-template-columns: repeat(3,minmax(0,1fr)) auto}
+  .ti-filters .find {grid-column: 1/-1}
+  .ti-split {grid-template-columns: minmax(0,1fr)}
+  .ti-list {position: relative; top: auto; grid-auto-flow:column; grid-auto-columns: min(82%,262px); border-right:0; padding:0 0 8px; overflow: auto}
+  .ti-list a {align-content:space-between}
+}
+@media (max-width: 790px) {
+  .ti-line {grid-template-columns: repeat(2,minmax(0,1fr)); padding-inline: 4px}
+  .ti-legend, .ti-line > svg {display: none}
+  .ti-line .ti-title {grid-column:1/-1}
+  a.ti-line > span:nth-child(2) {display: flex; align-items: center; flex-wrap: wrap}
+}
+@media (max-width: 640px) {
+  .ti-filters {grid-template-columns: repeat(2,minmax(0,1fr))}
+  .metrics.ti-stats {grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px}
+  .metrics.ti-stats > div:nth-child(n) {border: 0; padding: 0}
+  .ti-chain {font-size: 12px}
+  .ti-facts {grid-template-columns:minmax(0,1fr); gap: 4px}
+  .ti-facts dd+dt {margin-top: 8px}
+}
+
+/* 首页。业务入口、最近工作和资料问答共用正文的列线。 */
+body[data-module="home"] main#main {max-width:1560px}
+.landing {max-width:none; container:desk / inline-size}
+.landing .pagehead .btn.link {margin-left:6px; padding:0; vertical-align:baseline; white-space:nowrap; gap:4px}
+.landing .pagehead .btn.link svg {width:14px; height:14px; align-self:center}
+.desk-links {
+  display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); grid-auto-rows:1fr;
+  background:white; border:1px solid var(--line); border-radius:8px; padding:7px;
+}
+.desk-link {
+  display:block; min-width:0; padding:13px clamp(12px,1.5cqw,25px) 12px;
+  position:relative; border-radius:5px; font-size:14px;
+}
+.desk-link + .desk-link::before {
+  content:""; position:absolute; top:14px; bottom:14px; left:0; border-left:1px solid var(--line);
+}
+.desk-link:hover,.desk-link:focus-visible {background:#f2f7f4}
+.desk-link > span:first-child {display:flex; align-items:center; gap:8px; color:#243e34; font-weight:590}
+.desk-link svg {flex:none; color:var(--main)}
+.desk-link svg:last-child {margin-left:auto; color:#8aa298; transition:transform 150ms var(--ease),color 150ms var(--ease)}
+.desk-link:hover svg:last-child {transform:translateX(2px); color:var(--main)}
+.desk-link strong {display:inline-block; margin:9px 7px 1px 0; font-size:26px; font-weight:630; line-height:1.22}
+.desk-link small {font-size:13px; font-weight:450; color:var(--faint)}
+.desk-use {display:block; font-size:12.5px; line-height:1.6; color:var(--faint); margin-top:5px; text-wrap:pretty}
+.desk-recent {display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:var(--space); margin:var(--space) 0}
+.landing .panel {min-width:0; gap:0; padding:15px 21px 7px}
+.landing .panel .headrow {min-height:38px; padding-bottom:12px}
+.landing .panel h3 {font-size:16px; line-height:1.6; font-weight:640}
+.landing .panel .headrow .link {padding:2px 0; font-weight:500; font-size:13px}
+.landing .projectrow,.desk-batch {
+  min-height:84px; border-top:1px solid var(--line); padding:14px 0; font-size:14.5px;
+  overflow-wrap:anywhere; color:var(--ink); gap:6px 10px;
+}
+.landing .projectrow .grow {min-width:0}
+.landing .projectrow .grow small,.desk-batch small {font-size:12.5px; line-height:1.65; color:var(--faint)}
+.landing .progresscell {width:109px; max-width:28%; flex:none; font-size:12px}
+.landing .progresscell small {font-size:12px}
+.landing .progresscell progress {height:5px}
+.landing .projectrow > svg,.desk-batch > svg {color:#788f84; flex:none; transition:transform .14s var(--ease)}
+.desk-batch {display:grid; grid-template-columns:minmax(0,1fr) auto; align-content:center}
+.desk-batch > svg {grid-area:1/2/3; align-self:center}
+.landing :is(.projectrow,.desk-batch):hover {color:var(--main)}
+.landing :is(.projectrow,.desk-batch):hover > svg {transform:translateX(2px); color:var(--main)}
+.desk-blank {display:flex; flex-direction:column; align-items:flex-start; gap:6px; border-top:1px solid var(--line); padding-block:16px; color:var(--faint); font-size:13.5px}
+.landing .desk-questions {padding-bottom:15px}
+.desk-questions .homeask {max-width:none; margin:0; gap:10px; grid-template-columns:minmax(0,1fr) auto}
+.homeask > :is(#chat-log,.compose) {grid-column:1/-1}
+.desk-questions .homeask .compose {padding:12px 13px 10px; border-radius:6px; background:#fcfdfc}
+.desk-questions .homeask .compose:focus-within {background:white}
+.desk-questions .homeask textarea {font-size:14px; min-height:42px; height:45px}
+.desk-questions .homeask .compose-actions {margin-top:5px}
+.desk-questions .homeask .ib.send {min-width:32px; min-height:32px}
+.desk-questions .homeask .hints,.desk-questions .homeask .askmeta {justify-content:flex-start; margin:0; gap:6px 14px}
+.desk-questions .homeask .askmeta {justify-content:flex-end; align-self:start}
+.desk-questions .homeask .hint {
+  font-size:13px; font-weight:430; color:var(--main); border:0; padding:3px 0; background:transparent; border-radius:3px;
+}
+.desk-questions .homeask .hint:hover {text-decoration:underline; text-underline-offset:3px}
+.desk-questions #assistant:has(.reply) .askmeta {grid-column:1/-1}
+@container desk (max-width:1000px) {
+  .desk-link > span:first-child {gap:6px; font-size:13.5px}
+  .desk-link {padding-inline:11px}
+  .desk-link strong {font-size:24px}
+  .desk-use {font-size:12px}
+  .desk-recent {grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+  .landing .projectrow {display:grid; grid-template-columns:minmax(0,1fr) 17px}
+  .landing .projectrow > svg {grid-area:1/2/3}
+  .landing .progresscell {width:100%; display:flex; align-items:center; gap:8px; max-width:none}
+  .landing .progresscell progress {max-width:100px}
+  .desk-questions .homeask {grid-template-columns:minmax(0,1fr)}
+  .desk-questions .homeask .askmeta {justify-content:flex-start}
+}
+@container desk (max-width:780px) {
+  .desk-recent {grid-template-columns:minmax(0,1fr)}
+  .desk-links {grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:auto; gap:0 4px}
+  .desk-link + .desk-link::before {display:none}
+  .desk-link {padding:11px 9px}
+  .desk-link:nth-child(n+3) {border-top:1px solid var(--line)}
+  .desk-link:last-child {grid-column:1/-1}
+  .desk-link strong {font-size:21px; margin-top:6px}
+  .desk-link > span:first-child svg:first-child {width:16px}
+  .landing .panel {padding:14px 16px 7px}
+  .landing .desk-questions {padding-bottom:14px}
+}
+@container desk (max-width:360px) {
+  .desk-link {padding-inline:6px}
+  .desk-link > span:first-child {font-size:13px}
+  .desk-link > span:first-child svg:last-child {display:none}
+  .desk-questions .homeask .hint {font-size:12px}
+}
+
+/* Keep the active task near the top as people compare long source documents. */
+#main .ti-projecthead {gap:9px 16px}
+#main .ti-projecthead h2 {flex:1 1 290px;min-width:0;font-size:17px;line-height:1.6;text-wrap:pretty}
+.ti-projecthead .toolbar {gap:12px}
+.ti-workspace .ti-list a {gap:3px;padding:9px 12px}
+.ti-workspace .ti-list small {color:#475f56;font-size:12.5px}
+.ti-workspace .ti-list b {font-size:14px;font-weight:580;line-height:1.55;text-wrap:pretty}
+.ti-workspace .ti-list [aria-current] b {font-weight:650}
+.ti-workspace #ti-detail {grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;overflow-wrap:anywhere}
+#ti-detail .ti-heading {position:sticky;top:0;z-index:2;background:white;display:grid;gap:5px;padding:6px 0 10px;border-bottom:1px solid var(--line)}
+#ti-detail .ti-heading h2 {flex:1 1 220px;font-size:18px;line-height:1.5;text-wrap:pretty}
+#ti-detail .ti-heading h2 span {font-weight:560;color:var(--main);font-size:14px;white-space:nowrap;margin-right:5px}
+#ti-detail .ti-heading .chips {margin:0;gap:5px}
+#ti-detail .ti-chain {font-weight:500;display:flex;gap:4px 8px;flex-wrap:wrap;align-items:center}
+#ti-detail .ti-chain span {color:#465d55}
+#ti-detail .ti-meta {color:#4a6158;gap:5px 16px;font-size:13px}
+#ti-detail .ti-versions {margin:0}
+#ti-detail .ti-facts {gap:8px 11px}
+#ti-detail .ti-facts dt {color:#395148}
+#ti-detail > .ti-facts {padding:12px 0 0;border-top:1px solid var(--line)}
+#ti-detail .ti-facts dd {line-height:1.7;text-wrap:pretty}
+#ti-detail .ti-source {padding:12px 14px;gap:7px;border-color:#acc8bd}
+#ti-detail .ti-source summary {font-size:13px}
+#ti-detail .ti-source details[open] .ti-facts {margin-top:8px}
+#ti-detail .ti-source .btn {white-space:normal;text-align:left}
+#ti-detail :is(a,button,summary) {scroll-margin-top:120px}
+.ti-checknote {background:#fff6e6;color:#704b1a;font-size:13.5px;line-height:1.7;padding:9px 13px;border-radius:6px}
+.ti-checknote p {padding-top:5px}
+.ti-checknote .textlink {font-size:13.5px;text-decoration:underline;text-underline-offset:3px}
+#dlg .ti-plan {padding:10px 12px;border-radius:6px;background:#f4f7f6}
+#dlg .ti-plan summary {font-size:14px;font-weight:560}
+.ti-plan>.field,.ti-plan>.twocol {margin-top:12px}
+#dlg .ti-proof-drop {padding:16px;gap:9px}
+#dlg.ti-proof-dialog .dbody {gap:12px}
+#dlg .ti-proof-target {display:grid;gap:4px;overflow-wrap:anywhere}
+.ti-proof-target span {color:#4a6158;font-size:13px}
+.ti-proof-help {padding:11px 13px;border-radius:6px;background:#f4f7f6;line-height:1.7;font-size:13.5px;color:#314b40;white-space:pre-line;overflow-wrap:anywhere}
+.ti-send-note {flex:1 1 100%;color:#72501a;line-height:1.6;font-size:13px;overflow-wrap:anywhere}
+@media(max-width:920px) {
+  .ti-workspace .ti-list {grid-auto-columns:min(68%,246px)}
+  .ti-workspace .ti-list a {align-content:start}
+  .ti-workspace .ti-list b {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+}
+@media(max-width:640px),(max-height:480px) {
+  #ti-detail .ti-heading {position:static}
+  #main .ti-projecthead h2 {flex-basis:100%;order:2}
+  #ti-detail .ti-meta {gap:4px 10px}
+}
+@media(max-width:540px) {
+  #dlg .dfoot:has(.ti-send-note) {gap:8px}
+  #dlg .dfoot:has(.ti-send-note) .btn {flex:auto;font-size:13px;padding-inline:5px}
+  #dlg .dfoot:has(.ti-send-note) .btn svg {display:none}
+  .ti-projecthead .toolbar {gap:5px}
+  .ti-projecthead .btn.link {font-size:13px}
+  .ti-projecthead .btn.link svg {display:none}
+}

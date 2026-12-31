@@ -131,7 +131,7 @@ async function submitReading(request) {
     if (readingTarget && result.ids.includes(readingTarget)) await getReading(readingTarget);
     toast(
       result.queued.length
-        ? `已接收 ${result.queued.length} 份外规。请保持标签页打开，完成后会通知你。${result.existing.length ? "重复文件已跳过。" : ""}`
+        ? `已接收 ${result.queued.length} 份外规。请保持此标签页打开，完成后会通知你。${result.existing.length ? "重复文件已跳过。" : ""}`
         : "已在清单中，未重复调用模型。",
     );
     scheduleRead(900);
@@ -298,7 +298,7 @@ function readInbox() {
     .sort((a, b) => a.daysUntil - b.daysUntil);
   const extra =
     (watch
-      ? `<div class="rd-inbox"><div><h4>当前订阅有 ${watch} 份更新</h4><small>有新收录、校正或可导入的文件</small></div>${riLink("lib-watch", "查看订阅提醒")}</div>`
+      ? `<div class="rd-inbox"><div><h4>订阅有 ${watch} 份更新</h4><small>有新收录、校正或可导入的文件</small></div>${riLink("lib-watch", "查看订阅提醒")}</div>`
       : "") +
     (soon.length
       ? `<h3 class="ri-notice-title">30 天内生效 · ${soon.length} 份</h3>${soon.map((d) => `<div class="rd-inbox"><div><h4>${esc(riFileTitle(d))}</h4><small>${esc(d.effective)} · 还有 ${d.daysUntil} 天${d.status === "待核实" ? " · 版本待核实" : ""}</small></div>${riLink("rd-open", readReady(d) ? "查看解读" : "查看文件", d.id)}</div>`).join("")}`
@@ -403,7 +403,7 @@ async function pollReading() {
     readLinkFailure = 0;
   } catch (e) {
     readLinkFailure++;
-    if (readLinkFailure === 2) toast("暂时无法更新进度，请保持此标签页打开。", true);
+    if (readLinkFailure === 2) toast("暂时无法更新进度，请检查工作台服务。", true);
   } finally {
     readPollBusy = false;
     scheduleRead();

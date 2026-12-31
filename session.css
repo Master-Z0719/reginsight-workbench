@@ -8,3 +8,10 @@
 .ri-boot progress {width:min(318px,85vw);height:5px;overflow:hidden;accent-color:#13664d;background:#dce8df;border:none;border-radius:100px;margin:16px 0;}
 .ri-boot progress::-webkit-progress-bar {background:#dce8df;}
 .ri-boot progress::-webkit-progress-value {background:#13664d;transition:width .35s ease-out;}
+
+#mast .ri-online-note {
+  white-space:nowrap; color:#526c60; font-size:12px; font-weight:500;
+  display:inline-flex; align-items:center; line-height:1.5; padding:3px 6px;
+}
+@media(max-width:1220px){ #mast .ri-online-note {display:none} }
+.qa-docked #mast .ri-online-note {display:none}
